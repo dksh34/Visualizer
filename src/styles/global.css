@@ -1,0 +1,593 @@
+/* ============================================================
+   THE VISUALIZER — retro 16-bit pixel UI
+   ============================================================ */
+
+:root {
+  --bg: #060608;
+  --cyan: #38f2ff;
+  --magenta: #ff3df2;
+  --lime: #c6ff5e;
+  --ink: #e9f6ff;
+  --dim: #7f8ba3;
+  --glass: linear-gradient(180deg, rgba(6, 6, 8, 0.68) 0%, rgba(6, 6, 8, 0.85) 100%);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Press Start 2P', 'Courier New', monospace;
+  font-size: 10px;
+  line-height: 1.7;
+  overflow: hidden;
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: unset;
+  text-rendering: geometricPrecision;
+}
+
+/* ------------------------------------------------------------ stage */
+
+.stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.viz-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+  background: var(--bg);
+}
+
+.scanlines {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0.5;
+  mix-blend-mode: multiply;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0 2px,
+    rgba(0, 0, 0, 0.42) 2px 4px
+  );
+}
+
+.vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 42%, rgba(0, 0, 0, 0.62) 100%),
+    linear-gradient(to right, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0) 12%, rgba(0, 0, 0, 0) 88%, rgba(0, 0, 0, 0.35));
+}
+
+.flash {
+  position: absolute;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+  background: #ffffff;
+  opacity: 0;
+}
+
+.ui {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.ui > *,
+.bottom-dock > * {
+  pointer-events: auto;
+}
+
+/* ------------------------------------------------------ top chrome */
+
+.chrome-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 16px 16px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.heading {
+  margin: 0;
+  font-size: clamp(14px, 3.2vw, 38px);
+  font-weight: 400;
+  letter-spacing: 3px;
+  color: #ffffff;
+  white-space: nowrap;
+  text-shadow:
+    4px 0 0 rgba(0, 229, 255, 0.9),
+    -4px 0 0 rgba(255, 61, 242, 0.9),
+    0 0 26px rgba(56, 242, 255, 0.35);
+  animation: chroma-shift 3.2s steps(2, end) infinite;
+}
+
+@keyframes chroma-shift {
+  0%,
+  100% {
+    text-shadow:
+      4px 0 0 rgba(0, 229, 255, 0.9),
+      -4px 0 0 rgba(255, 61, 242, 0.9),
+      0 0 26px rgba(56, 242, 255, 0.35);
+  }
+  50% {
+    text-shadow:
+      6px 1px 0 rgba(0, 229, 255, 0.7),
+      -6px -1px 0 rgba(255, 61, 242, 0.7),
+      0 0 30px rgba(255, 61, 242, 0.3);
+  }
+}
+
+.hud {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 18px;
+  font-size: 8px;
+  letter-spacing: 1px;
+  color: var(--cyan);
+  text-shadow: 0 0 8px rgba(56, 242, 255, 0.55);
+  opacity: 0.92;
+}
+
+.hud span:nth-child(odd) {
+  color: #9ff4ff;
+}
+
+/* ------------------------------------------------------ panels/cards */
+
+.panel {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(3px) saturate(0.85);
+  backdrop-filter: blur(3px) saturate(0.85);
+  box-shadow: inset 0 0 0 1px rgba(56, 242, 255, 0.16);
+  overflow: hidden;
+}
+
+.panel-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.panel-head--row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.panel-kicker {
+  font-size: 7px;
+  letter-spacing: 2px;
+  color: var(--magenta);
+  text-shadow: 0 0 8px rgba(255, 61, 242, 0.5);
+}
+
+.panel-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 2px;
+  color: #ffffff;
+  text-shadow: 3px 0 0 rgba(0, 229, 255, 0.7), -3px 0 0 rgba(255, 61, 242, 0.7);
+}
+
+.panel-sub {
+  margin: 0;
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 1px;
+  color: var(--ink);
+}
+
+.chip {
+  font-size: 7px;
+  letter-spacing: 1px;
+  color: #06131a;
+  background: var(--cyan);
+  padding: 4px 6px;
+  white-space: nowrap;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chip--muted {
+  color: var(--dim);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+/* ---------------------------------------------------------- buttons */
+
+/* The WebGL specular-light layer must stay smooth: forcing pixelated on a
+   GPU-backed canvas makes Chrome read it back every frame. */
+.specular-button__light {
+  image-rendering: auto;
+}
+
+.specular-button.btn-pixel {
+  font-family: inherit;
+  font-size: 9px;
+  line-height: 1.5;
+  letter-spacing: 1px;
+  padding: 11px 14px;
+  border-radius: 0;
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.65);
+  box-shadow: 0 8px 0 -4px rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+}
+
+.specular-button.btn-pixel--mini {
+  font-size: 7px;
+  padding: 6px 7px;
+  letter-spacing: 0;
+}
+
+.specular-button.btn-pixel--wide {
+  font-size: 11px;
+  padding: 14px 18px;
+  letter-spacing: 2px;
+}
+
+.specular-button.btn-pixel--full {
+  width: 100%;
+  font-size: 8px;
+  padding: 10px 8px;
+}
+
+.specular-button.btn-pixel--primary {
+  min-width: 116px;
+}
+
+.specular-button.btn-pixel--start {
+  font-size: 12px;
+  padding: 16px 26px;
+  letter-spacing: 2px;
+}
+
+.specular-button.btn-pixel:hover {
+  filter: brightness(1.18);
+}
+
+/* ------------------------------------------------------------ loader */
+
+.loader-layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 76px 16px 24px;
+}
+
+.panel--loader {
+  gap: 11px;
+  padding: 18px;
+}
+
+.loader-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.loader-list,
+.track-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--cyan) rgba(255, 255, 255, 0.06);
+}
+
+.loader-list {
+  flex: 1;
+  min-height: 72px;
+  background: rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 0 0 1px rgba(56, 242, 255, 0.18);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.loader-item {
+  font-size: 7px;
+  letter-spacing: 1px;
+  color: #bfe9ff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loader-empty {
+  font-size: 7px;
+  letter-spacing: 1px;
+  color: var(--dim);
+}
+
+.panel-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  margin-top: auto;
+}
+
+.hint {
+  font-size: 7px;
+  letter-spacing: 1px;
+  color: var(--magenta);
+}
+
+.blink {
+  animation: blink 1s steps(2, end) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.15;
+  }
+}
+
+/* -------------------------------------------------------- tracklist */
+
+.tracklist-slot {
+  position: absolute;
+  left: 16px;
+  bottom: 96px;
+  transition: filter 0.2s steps(3, end);
+}
+
+.tracklist-slot.is-focused .panel {
+  box-shadow: inset 0 0 0 2px var(--lime), 0 0 24px rgba(198, 255, 94, 0.35);
+}
+
+.track-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: calc(100% - 34px);
+}
+
+.track-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 7px;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  transition: background 0.12s steps(2, end);
+}
+
+.track-row:hover {
+  background: rgba(56, 242, 255, 0.14);
+}
+
+.track-row.is-active {
+  background: rgba(56, 242, 255, 0.2);
+  box-shadow: inset 0 0 0 1px var(--cyan);
+}
+
+.track-name {
+  font-size: 7px;
+  letter-spacing: 0.5px;
+  color: #dff6ff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.track-row.is-active .track-name {
+  color: #ffffff;
+  text-shadow: 0 0 8px rgba(56, 242, 255, 0.7);
+}
+
+/* ------------------------------------------------------- bottom dock */
+
+.bottom-dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 14px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 16px;
+  padding: 0 14px;
+}
+
+.media-slot,
+.action-slot {
+  display: flex;
+}
+
+/* --------------------------------------------------------- media bar */
+
+.panel--media {
+  gap: 9px;
+  padding: 12px 14px;
+}
+
+.mb-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mb-badge {
+  font-size: 7px;
+  letter-spacing: 1px;
+  color: #06131a;
+  background: var(--lime);
+  padding: 4px 6px;
+  white-space: nowrap;
+}
+
+.mb-title {
+  font-size: 8px;
+  letter-spacing: 1px;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mb-scrub {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mb-time {
+  font-size: 8px;
+  color: var(--cyan);
+  min-width: 44px;
+  text-align: center;
+}
+
+.mb-time:last-child {
+  color: var(--magenta);
+}
+
+.mb-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* ------------------------------------------------------------ seekbar */
+
+.seek {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  min-width: 60px;
+  height: 12px;
+  margin: 0;
+  cursor: pointer;
+  background: linear-gradient(
+    to right,
+    var(--cyan) 0 var(--seek-pct, 0%),
+    #171722 var(--seek-pct, 0%) 100%
+  );
+  box-shadow: inset 0 0 0 1px rgba(56, 242, 255, 0.4);
+  outline: none;
+}
+
+.seek:focus-visible {
+  box-shadow: inset 0 0 0 2px #ffffff;
+}
+
+.seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 8px;
+  height: 18px;
+  background: #ffffff;
+  border: 0;
+  border-radius: 0;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.9);
+  cursor: grab;
+}
+
+.seek::-moz-range-thumb {
+  width: 8px;
+  height: 18px;
+  background: #ffffff;
+  border: 0;
+  border-radius: 0;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.9);
+  cursor: grab;
+}
+
+.seek::-moz-range-track {
+  height: 12px;
+  background: transparent;
+}
+
+/* ------------------------------------------------------ action panel */
+
+.panel--action {
+  gap: 10px;
+  padding: 14px;
+}
+
+.action-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: auto;
+}
+
+/* ----------------------------------------------------------- mobile */
+
+@media (max-width: 760px) {
+  .bottom-dock {
+    flex-wrap: wrap;
+    gap: 10px;
+    bottom: 10px;
+  }
+
+  .tracklist-slot {
+    bottom: 150px;
+    left: 10px;
+  }
+
+  .media-slot .tilted-card,
+  .action-slot .tilted-card {
+    max-width: 92vw;
+  }
+
+  .mb-controls {
+    gap: 6px;
+  }
+
+  .specular-button.btn-pixel--primary {
+    min-width: 92px;
+  }
+}
