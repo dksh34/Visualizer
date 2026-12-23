@@ -1,37 +1,112 @@
+import { useEffect, useState } from 'react';
 import TiltedCard from './TiltedCard';
 import SpecularButton from './SpecularButton';
 import StarIcon from './StarIcon';
+import PixelCoin from './PixelCoin';
 
 const SUNSET =
   'https://images.unsplash.com/photo-1778849097774-0ab2a873a858?w=900&q=80&auto=format&fit=crop';
 
-export default function RatingsMenu({ open, ratings, onToggle, onClose, onClear }) {
+export default function RatingsMenu({
+  open,
+  ratings,
+  onToggle,
+  onClose,
+  onClear,
+  onShop,
+  onAddFiles,
+  onCdFile,
+}) {
+  const [drop, setDrop] = useState(false);
   const count = ratings.length;
   const avg = count
     ? (ratings.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) / count).toFixed(1)
     : '0.0';
 
+  /* Escape closes the dropdown first, then the drawer */
+  useEffect(() => {
+    if (!drop) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setDrop(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drop]);
+
+  const run = (fn) => {
+    setDrop(false);
+    fn?.();
+  };
+
   return (
     <>
       <div className="hamburger-slot">
-        <SpecularButton
-          size="sm"
-          radius={0}
-          className="btn-pixel btn-pixel--menu cursor-target"
-          data-cursor-label={open ? 'CLOSE' : 'RATINGS'}
-          textColor="#eaffff"
-          lineColor="#7df3ff"
-          baseColor="#0f3d4a"
-          tint="#0e3140"
-          tintOpacity={0.96}
-          intensity={1.25}
-          idleIntensity={0.65}
-          onClick={onToggle}
-          aria-label="Toggle ratings menu"
+        <button
+          type="button"
+          className={`specular-button btn-pixel btn-pixel--menu cursor-target${drop ? ' is-open' : ''}`}
+          data-cursor-label={drop ? 'CLOSE' : 'MENU'}
+          onClick={() => setDrop((v) => !v)}
+          aria-label="Menu"
+          aria-expanded={drop}
         >
-          {open ? '✕' : '☰'}
+          <span className="menu-glyph" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
           {count > 0 && <span className="menu-badge">{count}</span>}
-        </SpecularButton>
+        </button>
+
+        {drop && (
+          <>
+            <div className="menu-drop-veil" onClick={() => setDrop(false)} />
+            <div className="menu-drop" role="menu" aria-label="Main menu">
+              <button
+                type="button"
+                role="menuitem"
+                className="menu-drop__row cursor-target"
+                data-cursor-label="SHOP"
+                onClick={() => run(onShop)}
+              >
+                <PixelCoin size={13} />
+                <span>SHOP</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="menu-drop__row cursor-target"
+                data-cursor-label="ADD SONGS"
+                onClick={() => run(onAddFiles)}
+              >
+                <span className="menu-drop__icon">+</span>
+                <span>ADD SONGS</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="menu-drop__row cursor-target"
+                data-cursor-label="CD ART"
+                onClick={() => run(onCdFile)}
+              >
+                <span className="menu-drop__icon">◉</span>
+                <span>CHANGE CD ART</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="menu-drop__row cursor-target"
+                data-cursor-label="RATINGS"
+                onClick={() => run(onToggle)}
+              >
+                <StarIcon filled size={11} />
+                <span>RATINGS</span>
+                <span className="menu-drop__meta">
+                  {count ? `${avg} · ${count}` : 'NONE YET'}
+                </span>
+              </button>
+            </div>
+          </>
+        )}
       </div>
 
       {open && (

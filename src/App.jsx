@@ -753,7 +753,7 @@ export default function App() {
             className="coin-hud cursor-target"
             data-cursor-label="SHOP"
             onClick={() => setMarketOpen(true)}
-            aria-label={`${wallet.credits} credits — open marketplace`}
+            aria-label={`${wallet.credits} credits — open shop`}
           >
             <PixelCoin size={20} bob />
             <span className="coin-hud__count" key={wallet.credits}>
@@ -767,6 +767,9 @@ export default function App() {
             onToggle={() => setMenuOpen((v) => !v)}
             onClose={() => setMenuOpen(false)}
             onClear={() => setRatings([])}
+            onShop={() => setMarketOpen(true)}
+            onAddFiles={() => audioInputRef.current?.click()}
+            onCdFile={() => cdInputRef.current?.click()}
           />
         </div>
 

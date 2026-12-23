@@ -198,9 +198,24 @@ async function main() {
       JSON.stringify(extras)
     );
 
-    /* ---- marketplace ---- */
-    await page.click('.btn-pixel--shop');
+    /* ---- hamburger dropdown menu → opens shop ---- */
+    await page.click('.btn-pixel--menu');
+    await page.waitForSelector('.menu-drop', { timeout: 5000 });
+    const menuRows = await page.evaluate(() =>
+      [...document.querySelectorAll('.menu-drop__row')].map((b) => b.textContent.trim())
+    );
+    await page.click('.menu-drop__row:has-text("SHOP")');
     await page.waitForSelector('.market-grid', { timeout: 10000 });
+    const dropClosed = (await page.locator('.menu-drop').count()) === 0;
+    record(
+      'app:hamburger-menu-dropdown',
+      dropClosed &&
+        menuRows.some((t) => t.includes('SHOP')) &&
+        menuRows.some((t) => t.includes('ADD SONGS')) &&
+        menuRows.some((t) => t.includes('CHANGE CD ART')) &&
+        menuRows.some((t) => t.includes('RATINGS')),
+      JSON.stringify({ dropClosed, menuRows })
+    );
     await page.waitForTimeout(300);
 
     const counts = {};
@@ -210,10 +225,11 @@ async function main() {
       counts[label] = await page.locator('.market-item').count();
       await page.screenshot({ path: `${SHOTS}02-shop-${label.replace(/\s+/g, '-').toLowerCase()}.png` });
     }
+    const descCount = await page.locator('.market-item__desc').count();
     record(
       'app:shop-tabs',
-      Object.values(counts).every((n) => n >= 10),
-      JSON.stringify(counts)
+      Object.values(counts).every((n) => n >= 10) && descCount >= 10,
+      `${JSON.stringify(counts)} descs=${descCount}`
     );
 
     /* ---- detail pages ---- */
@@ -222,8 +238,16 @@ async function main() {
     await page.waitForSelector('.market-detail', { timeout: 10000 });
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${SHOTS}03-detail-cd.png` });
-    const cdDesc = ((await page.textContent('.market-detail__desc')) || '').trim();
-    record('app:detail-cd', cdDesc.length > 15, `${cdDesc.length}ch`);
+    const cdDetail = await page.evaluate(() => {
+      const info = document.querySelector('.market-detail__info')?.getBoundingClientRect();
+      const prev = document.querySelector('.market-detail__preview')?.getBoundingClientRect();
+      const desc = (document.querySelector('.market-detail__desc')?.textContent || '').trim();
+      return {
+        descLen: desc.length,
+        infoAbovePreview: !!(info && prev && info.top < prev.top),
+      };
+    });
+    record('app:detail-cd', cdDetail.descLen > 15 && cdDetail.infoAbovePreview, JSON.stringify(cdDetail));
 
     await page.click('.market-detail__back');
     await page.click('.market-tab:has-text("BACKDROPS")');

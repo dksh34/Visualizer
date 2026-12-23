@@ -750,16 +750,125 @@ body {
 }
 
 .specular-button.btn-pixel--menu {
-  padding: 11px 13px;
-  font-size: 14px;
+  padding: 10px 12px;
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  background: rgba(9, 24, 30, 0.9);
-  border: 2px solid rgba(125, 243, 255, 0.85);
+  background: rgba(9, 24, 30, 0.92);
+  border: 2px solid rgba(125, 243, 255, 0.75);
   color: #eaffff;
-  text-shadow: 0 0 8px rgba(56, 242, 255, 0.9);
-  box-shadow: 0 0 12px rgba(56, 242, 255, 0.35), 3px 3px 0 rgba(0, 0, 0, 0.55);
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55);
+}
+
+.specular-button.btn-pixel--menu:hover {
+  border-color: #ffffff;
+}
+
+.specular-button.btn-pixel--menu.is-open {
+  background: #0e3140;
+  border-color: #ffffff;
+}
+
+/* three-bar glyph instead of the ☰ font character */
+.menu-glyph {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 15px;
+}
+
+.menu-glyph i {
+  display: block;
+  height: 2px;
+  background: currentColor;
+}
+
+.specular-button.btn-pixel--menu.is-open .menu-glyph i:nth-child(1) {
+  transform: translateY(5px) rotate(45deg);
+}
+
+.specular-button.btn-pixel--menu.is-open .menu-glyph i:nth-child(2) {
+  opacity: 0;
+}
+
+.specular-button.btn-pixel--menu.is-open .menu-glyph i:nth-child(3) {
+  transform: translateY(-5px) rotate(-45deg);
+}
+
+.menu-glyph i {
+  transition: transform 0.12s steps(2, end), opacity 0.12s steps(2, end);
+}
+
+/* ------------------------------------------------------- menu dropdown */
+
+.menu-drop-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  background: transparent;
+}
+
+.menu-drop {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 46;
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+  padding: 5px;
+  background: #0a0e14;
+  border: 2px solid rgba(125, 243, 255, 0.75);
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.6);
+  animation: menu-drop-in 0.14s steps(3, end);
+}
+
+@keyframes menu-drop-in {
+  from {
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.menu-drop__row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 9px 10px;
+  font-family: inherit;
+  font-size: 8px;
+  letter-spacing: 1px;
+  color: #cfe9f5;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.menu-drop__row:hover,
+.menu-drop__row:focus-visible {
+  background: rgba(56, 242, 255, 0.14);
+  color: #ffffff;
+  outline: none;
+}
+
+.menu-drop__icon {
+  width: 13px;
+  text-align: center;
+  color: var(--cyan);
+  font-size: 11px;
+  line-height: 1;
+}
+
+.menu-drop__meta {
+  margin-left: auto;
+  font-size: 6.5px;
+  color: var(--dim);
 }
 
 /* ------------------------------------------------------- coin balance */
@@ -1293,25 +1402,28 @@ body {
 .market-item {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
   padding: 10px;
-  background: rgba(0, 0, 0, 0.45);
-  box-shadow: inset 0 0 0 1px rgba(56, 242, 255, 0.14);
+  background: #0a0e14;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.6);
   cursor: pointer;
-  transition: transform 0.12s steps(2, end), box-shadow 0.12s steps(2, end);
+  transition: transform 0.12s steps(2, end), border-color 0.12s steps(2, end);
 }
 
 .market-item:hover {
-  transform: translateY(-2px);
-  box-shadow: inset 0 0 0 1px var(--cyan), 0 0 14px rgba(56, 242, 255, 0.25);
+  transform: translate(-2px, -2px);
+  border-color: var(--cyan);
+  box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.6);
 }
 
 .market-item.is-owned {
-  box-shadow: inset 0 0 0 1px rgba(124, 229, 255, 0.55);
+  border-color: rgba(124, 229, 255, 0.55);
 }
 
 .market-item.is-equipped {
-  box-shadow: inset 0 0 0 1px var(--lime), 0 0 12px rgba(198, 255, 94, 0.18);
+  border-color: var(--lime);
+  box-shadow: 3px 3px 0 rgba(198, 255, 94, 0.35);
 }
 
 .market-item__preview {
@@ -1319,8 +1431,8 @@ body {
   place-items: center;
   height: 86px;
   overflow: hidden;
-  background: radial-gradient(ellipse at 50% 35%, rgba(56, 242, 255, 0.08), rgba(0, 0, 0, 0.55) 70%);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  background: #05070b;
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .market-preview {
@@ -1337,7 +1449,7 @@ body {
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  box-shadow: 0 0 18px rgba(56, 242, 255, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.35);
 }
 
 .market-preview--blob.is-ring {
@@ -1360,7 +1472,7 @@ body {
 }
 
 .market-item__name {
-  font-size: 7px;
+  font-size: 7.5px;
   letter-spacing: 0.5px;
   color: #ffffff;
   overflow: hidden;
@@ -1375,25 +1487,38 @@ body {
   white-space: nowrap;
 }
 
+.market-item__desc {
+  margin: 0;
+  font-size: 6.5px;
+  line-height: 1.8;
+  color: #8fa3b8;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 .market-item__action {
   font-family: inherit;
   font-size: 6.5px;
   letter-spacing: 0.5px;
   padding: 7px 6px;
   cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: #05070b;
   color: var(--dim);
   transition: background 0.12s steps(2, end), color 0.12s steps(2, end), transform 0.08s steps(2, end);
 }
 
 .market-item__action:hover:not(:disabled) {
   transform: translateY(-1px);
+  border-color: #ffffff;
 }
 
 .market-item__action.is-buy {
   color: #ffffff;
-  background: rgba(255, 61, 242, 0.35);
+  background: var(--magenta);
   border-color: var(--magenta);
 }
 
@@ -1446,7 +1571,15 @@ body {
   max-height: 236px;
   overflow: hidden;
   background: #05060c;
-  box-shadow: inset 0 0 0 1px rgba(56, 242, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+/* preview block sits below the description */
+.market-detail__preview {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .market-hero--center {
@@ -1535,13 +1668,16 @@ body {
 
 .market-strip__cell.is-on {
   border-color: var(--magenta);
-  box-shadow: 0 0 10px rgba(255, 61, 242, 0.35);
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.6);
 }
 
 .market-detail__info {
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   gap: 9px;
+  padding-bottom: 2px;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.18);
 }
 
 .market-detail__tags {
@@ -1580,12 +1716,11 @@ body {
   font-weight: 400;
   letter-spacing: 2px;
   color: #ffffff;
-  text-shadow: 2px 0 0 rgba(0, 229, 255, 0.6), -2px 0 0 rgba(255, 61, 242, 0.6);
 }
 
 .market-detail__desc {
   margin: 0;
-  font-size: 8px;
+  font-size: 8.5px;
   line-height: 2;
   color: #c9d6e6;
 }
@@ -1598,25 +1733,27 @@ body {
   padding: 12px 20px;
   cursor: pointer;
   border: 1px solid rgba(255, 255, 255, 0.55);
-  background: rgba(0, 0, 0, 0.5);
+  background: #05070b;
   color: var(--dim);
-  transition: transform 0.1s steps(2, end), box-shadow 0.12s steps(2, end);
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.6);
+  transition: transform 0.1s steps(2, end), box-shadow 0.1s steps(2, end);
 }
 
 .market-detail__action:hover:not(:disabled) {
-  transform: translateY(-2px);
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.6);
 }
 
 .market-detail__action.is-buy {
   color: #ffffff;
   background: var(--magenta);
-  box-shadow: 0 0 16px rgba(255, 61, 242, 0.45);
+  border-color: var(--magenta);
 }
 
 .market-detail__action.is-equip {
   color: #06131a;
   background: var(--cyan);
-  box-shadow: 0 0 16px rgba(56, 242, 255, 0.4);
+  border-color: #ffffff;
 }
 
 .market-detail__action.is-equipped {

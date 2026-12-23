@@ -264,7 +264,7 @@ export default function MarketModal({ wallet, owned, equipped, onBuy, onEquip, o
   const detailAction = detail ? actionFor(detail) : null;
 
   return (
-    <div className="modal-backdrop modal-backdrop--market" onClick={onClose} role="dialog" aria-modal="true" aria-label="Marketplace">
+    <div className="modal-backdrop modal-backdrop--market" onClick={onClose} role="dialog" aria-modal="true" aria-label="Shop">
       <div className="modal-card-wrap" onClick={(e) => e.stopPropagation()}>
         <TiltedCard
           imageSrc={null}
@@ -282,15 +282,15 @@ export default function MarketModal({ wallet, owned, equipped, onBuy, onEquip, o
           <div className="panel panel--market">
             <div className="panel-head panel-head--row">
               <div>
-                <span className="panel-kicker">MARKETPLACE</span>
-                <h2 className="panel-title">DISC MARKET</h2>
+                <span className="panel-kicker">EARN ✦ BY LISTENING</span>
+                <h2 className="panel-title">THE SHOP</h2>
               </div>
               <div className="market-head-right">
-                <span className="market-wallet" title="Credits earned by playing songs">
+                <span className="market-wallet" title="Coins from finished songs">
                   ✦ {wallet.credits}
                 </span>
                 <span className="market-wallet market-wallet--played" title="Songs played">
-                  ▶ {wallet.songsPlayed}
+                  ▶ {wallet.songsPlayed} PLAYED
                 </span>
                 <button
                   type="button"
@@ -332,23 +332,6 @@ export default function MarketModal({ wallet, owned, equipped, onBuy, onEquip, o
                   ← ALL {TABS.find((t) => t.key === tab)?.label || 'ITEMS'}
                 </button>
 
-                <DetailHero item={detail} shots={shots} shot={shot} metrics={metrics} isLive={isLive} />
-
-                <div className="market-strip" role="list" aria-label="Item shots">
-                  {shots.map((src, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      className={`market-strip__cell cursor-target${i === shot ? ' is-on' : ''}`}
-                      data-cursor-label={`SHOT ${i + 1}`}
-                      onClick={() => setShot(i)}
-                      aria-label={`Shot ${i + 1}`}
-                    >
-                      <img src={src} alt="" draggable={false} />
-                    </button>
-                  ))}
-                </div>
-
                 <div className="market-detail__info">
                   <div className="market-detail__tags">
                     <span className="market-chip">{typeLabel}</span>
@@ -367,6 +350,25 @@ export default function MarketModal({ wallet, owned, equipped, onBuy, onEquip, o
                   >
                     {detailAction.label}
                   </button>
+                </div>
+
+                <div className="market-detail__preview">
+                  <DetailHero item={detail} shots={shots} shot={shot} metrics={metrics} isLive={isLive} />
+
+                  <div className="market-strip" role="list" aria-label="Item shots">
+                    {shots.map((src, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        className={`market-strip__cell cursor-target${i === shot ? ' is-on' : ''}`}
+                        data-cursor-label={`SHOT ${i + 1}`}
+                        onClick={() => setShot(i)}
+                        aria-label={`Shot ${i + 1}`}
+                      >
+                        <img src={src} alt="" draggable={false} />
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             ) : (
@@ -390,6 +392,7 @@ export default function MarketModal({ wallet, owned, equipped, onBuy, onEquip, o
                           {action.kind === 'buy' ? `${item.cost} ✦` : action.kind === 'equip' ? 'OWNED' : 'IN USE'}
                         </span>
                       </div>
+                      <p className="market-item__desc">{item.desc}</p>
                       <button
                         type="button"
                         className={`market-item__action is-${action.kind}`}
@@ -408,7 +411,7 @@ export default function MarketModal({ wallet, owned, equipped, onBuy, onEquip, o
             )}
 
             <div className="market-foot">
-              <span className="hint">EARN ✦ {REWARD_PER_SONG} PER SONG PLAYED — FINISH A TRACK TO BANK IT</span>
+              <span className="hint">FINISH A SONG (15s+) AND YOU POCKET ✦ {REWARD_PER_SONG}. THAT&apos;S THE WHOLE ECONOMY.</span>
             </div>
           </div>
         </TiltedCard>
