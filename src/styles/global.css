@@ -48,7 +48,8 @@ body {
   background: var(--bg);
 }
 
-.topo-backdrop {
+.topo-backdrop,
+.rays-backdrop {
   position: absolute;
   inset: 0;
   z-index: 0;
@@ -256,6 +257,7 @@ body {
    canvas makes Chrome read it back every frame. */
 .specular-button__light,
 .topography-canvas,
+.particle-rays,
 .signal-orb__surface {
   image-rendering: auto;
 }
@@ -777,10 +779,32 @@ body {
 }
 
 .rating-entry-stars {
-  font-size: 10px;
-  color: #ffd84d;
-  text-shadow: 0 0 8px rgba(255, 216, 77, 0.65);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   white-space: nowrap;
+}
+
+.chip--star {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.star-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.star-svg {
+  display: block;
+  image-rendering: auto;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.star-svg.is-filled {
+  filter: drop-shadow(0 0 6px rgba(255, 216, 77, 0.78));
 }
 
 .rating-entry-meta {
@@ -853,23 +877,21 @@ body {
 }
 
 .star-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: rgba(0, 0, 0, 0.45);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  color: #3a4256;
-  font-family: inherit;
-  font-size: 24px;
-  line-height: 1;
   padding: 10px 11px;
   cursor: pointer;
-  transition: transform 0.12s steps(2, end), color 0.12s, border-color 0.12s;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
 }
 
 .star-btn.is-lit,
 .star-btn:hover {
-  color: #ffd84d;
+  background: rgba(255, 216, 77, 0.12);
   border-color: #ffd84d;
-  text-shadow: 0 0 12px rgba(255, 216, 77, 0.75);
-  transform: translateY(-2px);
+  transform: translateY(-3px) scale(1.06);
 }
 
 .rating-identity-form {

@@ -8,34 +8,22 @@ import RatingModal from './components/RatingModal';
 import RatingsMenu from './components/RatingsMenu';
 import SpecularButton from './components/SpecularButton';
 import Topography from './components/Topography';
+import ParticleRays from './components/ParticleRays';
 import SignalOrb from './components/SignalOrb';
 import TargetCursor from './components/TargetCursor';
 import { PixelVisualizer } from './engine/visualizer';
-import {
-  initAudio,
-  getAnalyser,
-  resumeAudio,
-  speakVocal,
-  speakTTS,
-  cancelVoice,
-  cancelTTS,
-} from './audio/audioEngine';
+import { initAudio, getAnalyser, resumeAudio } from './audio/audioEngine';
 import { loadImage, stripWhiteBackground } from './utils/image';
 
 const PHASE = {
   IDLE: 'IDLE',
   HOME: 'HOME',
-  INTRO: 'INTRO_STATIC',
-  CONNECTED: 'CONNECTED',
   PLAY: 'PLAYING',
-  OUTRO: 'OUTRO_STATIC',
-  DISCONNECTED: 'DISCONNECTED',
   ENDED: 'ENDED',
 };
 
-const LIVE_PHASES = new Set([PHASE.INTRO, PHASE.CONNECTED, PHASE.PLAY, PHASE.OUTRO, PHASE.DISCONNECTED]);
-const MEDIA_PHASES = new Set([PHASE.PLAY, PHASE.OUTRO, PHASE.DISCONNECTED, PHASE.ENDED]);
-const VIZ_PHASES = new Set([PHASE.INTRO, PHASE.CONNECTED, PHASE.PLAY, PHASE.OUTRO, PHASE.DISCONNECTED, PHASE.ENDED]);
+const MEDIA_PHASES = new Set([PHASE.PLAY, PHASE.ENDED]);
+const VIZ_PHASES = new Set([PHASE.PLAY, PHASE.ENDED]);
 const RATINGS_KEY = 'the-visualizer:ratings:v1';
 
 const DEFAULT_TRACK = {
@@ -44,8 +32,6 @@ const DEFAULT_TRACK = {
   url: `${import.meta.env.BASE_URL}Default-beat.mp3`,
   locked: true,
 };
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function loadSavedRatings() {
   try {
@@ -94,7 +80,7 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [hasRatedRun, setHasRatedRun] = useState(false);
 
-  const isLive = LIVE_PHASES.has(phase) && !paused;
+  const isLive = phase === PHASE.PLAY && !paused;
   const mode = isLive ? 'live' : 'ambient';
 
   /* ------------------------------------------------------------ lifecycle */
@@ -209,8 +195,6 @@ export default function App() {
 
   const haltSequence = useCallback(() => {
     seqRef.current += 1;
-    cancelVoice();
-    cancelTTS();
   }, []);
 
   /* -------------------------------------------------------------- actions */
@@ -276,7 +260,7 @@ export default function App() {
     setPhase(PHASE.HOME);
   };
 
-  /** HOME -> INTRO -> CONNECTED (voice) -> PLAYING */
+  /** HOME -> PLAYING directly (no static noise, no connected/disconnected voice) */
   const startDisc = async () => {
     const track = tracks[selected];
     if (!track) return;
@@ -300,18 +284,8 @@ export default function App() {
     }
     setTime({ current: 0, duration: 0 });
     setPaused(false);
-    setPhase(PHASE.INTRO);
-    flash('bright');
-
-    await sleep(520);
-    if (!alive()) return;
-
+    setPhase(PHASE.PLAY);
     flash('soft');
-    const voiceDuration = speakVocal('connected');
-    speakTTS('Connected');
-    setPhase(PHASE.CONNECTED);
-    await sleep(Math.max(950, voiceDuration * 1000 + 140));
-    if (!alive()) return;
 
     try {
       await audio.play();
@@ -324,31 +298,14 @@ export default function App() {
       } catch {
         /* noop */
       }
-      return;
     }
-    setPaused(false);
-    setPhase(PHASE.PLAY);
   };
 
-  /** natural end -> OUTRO -> DISCONNECTED (voice) -> ENDED */
-  const handleEnded = async () => {
+  /** natural end -> ENDED directly */
+  const handleEnded = () => {
     haltSequence();
-    const id = ++seqRef.current;
-    const alive = () => seqRef.current === id;
-
     setPaused(false);
     setTime((t) => ({ ...t, current: t.duration }));
-    setPhase(PHASE.OUTRO);
-
-    await sleep(420);
-    if (!alive()) return;
-
-    setPhase(PHASE.DISCONNECTED);
-    const voiceDuration = speakVocal('disconnected');
-    speakTTS('Disconnected');
-    await sleep(Math.max(1150, voiceDuration * 1000 + 160));
-    if (!alive()) return;
-
     setPhase(PHASE.ENDED);
   };
 
@@ -443,14 +400,7 @@ export default function App() {
 
   const showChrome = phase === PHASE.IDLE || phase === PHASE.HOME || phase === PHASE.ENDED;
   const track = tracks[selected] || null;
-  const statusLabel =
-    phase === PHASE.ENDED
-      ? 'DISCONNECTED'
-      : phase === PHASE.OUTRO || phase === PHASE.DISCONNECTED
-        ? 'LINK DROPPING'
-        : paused
-          ? 'PAUSED'
-          : 'NOW PLAYING';
+  const statusLabel = phase === PHASE.ENDED ? 'FINISHED' : paused ? 'PAUSED' : 'NOW PLAYING';
 
   const showTopography = VIZ_PHASES.has(phase);
 
@@ -495,7 +445,7 @@ export default function App() {
         cursorColorOnTarget="#ff3df2"
       />
 
-      {showTopography && (
+      {showTopography ? (
         <div className="topo-backdrop" aria-hidden="true">
           <Topography
             color="#38f2ff"
@@ -518,6 +468,22 @@ export default function App() {
             intro={false}
           />
         </div>
+      ) : (
+        <div className="rays-backdrop" aria-hidden="true">
+          <ParticleRays
+            color="#38f2ff"
+            particleColor="#ff7ce5"
+            intensity={1.05}
+            angle={0}
+            spread={1.15}
+            length={1.05}
+            particleCount={14000}
+            speed={1}
+            sparkle={1.15}
+            rippleStrength={1.15}
+            intro
+          />
+        </div>
       )}
 
       <canvas ref={canvasRef} className="viz-canvas viz-canvas--bars" />
@@ -531,8 +497,8 @@ export default function App() {
           }}
         >
           <SignalOrb
-            state={isLive ? 'speaking' : 'listening'}
-            level={orbLevel}
+            state={isLive ? 'speaking' : 'thinking'}
+            level={isLive ? orbLevel : undefined}
             size="clamp(210px, 34vmin, 310px)"
             color="#2852f5"
             highlight="#38f2ff"
@@ -543,10 +509,10 @@ export default function App() {
                   audioMetrics.micro * 1.8 +
                   audioMetrics.beat * 3.2 +
                   audioMetrics.high * 1.5
-                : 0.55
+                : 0.95
             }
-            intensity={0.8 + audioMetrics.melody * 0.4 + audioMetrics.beat * 1.1 + audioMetrics.snare * 0.45}
-            sensitivity={1.75}
+            intensity={isLive ? 0.8 + audioMetrics.melody * 0.4 + audioMetrics.beat * 1.1 + audioMetrics.snare * 0.45 : 1.08}
+            sensitivity={isLive ? 1.75 : 1}
             followPointer={false}
             ariaLabel="Music-reactive signal orb"
           />

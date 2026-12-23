@@ -338,18 +338,19 @@ export class PixelVisualizer {
     const t = now * 0.001;
     let peak = 0;
     for (let i = 0; i < BAR_COUNT; i++) {
-      const n =
-        Math.sin(t * 0.7 + i * 0.35) * 0.5 +
-        Math.sin(t * 1.31 + i * 0.11) * 0.32 +
-        Math.sin(t * 0.43 - i * 0.53) * 0.3;
-      const target = 0.11 + 0.08 * (0.5 + 0.5 * n) + Math.random() * 0.015;
+      const a = (i / BAR_COUNT) * TAU;
+      // Graceful dual-helix harmonic waves flowing around the circle on the homepage
+      const wave1 = 0.5 + 0.5 * Math.sin(t * 1.45 + a * 3);
+      const wave2 = 0.5 + 0.5 * Math.sin(-t * 0.95 + a * 5 + 1.2);
+      const breathe = 0.5 + 0.5 * Math.sin(t * 0.85 + a * 2);
+      const target = 0.14 + 0.22 * wave1 * breathe + 0.12 * wave2;
       const prev = this.smooth[i];
-      this.smooth[i] = prev + (target - prev) * 0.12;
+      this.smooth[i] = prev + (target - prev) * 0.14;
       out[i] = this.smooth[i];
       peak = Math.max(peak, out[i]);
     }
     this.peak = peak;
-    this.level += (0.06 - this.level) * 0.08;
+    this.level += (0.18 - this.level) * 0.08;
     this.beatPulse *= 0.85;
     this.snarePulse *= 0.85;
     this.highPulse *= 0.85;

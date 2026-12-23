@@ -1,5 +1,6 @@
 import TiltedCard from './TiltedCard';
 import SpecularButton from './SpecularButton';
+import StarIcon from './StarIcon';
 
 const SUNSET =
   'https://images.unsplash.com/photo-1778849097774-0ab2a873a858?w=900&q=80&auto=format&fit=crop';
@@ -51,8 +52,8 @@ export default function RatingsMenu({ open, ratings, onToggle, onClose, onClear 
                     <span className="panel-kicker">COMMUNITY LOG</span>
                     <h2 className="panel-title">RATINGS</h2>
                   </div>
-                  <span className="chip">
-                    ★ {avg} ({count})
+                  <span className="chip chip--star">
+                    <StarIcon filled size={11} /> {avg} ({count})
                   </span>
                 </div>
 
@@ -67,8 +68,9 @@ export default function RatingsMenu({ open, ratings, onToggle, onClose, onClear 
                       <div className="rating-entry-top">
                         <span className="rating-entry-track">{item.trackName}</span>
                         <span className="rating-entry-stars" aria-label={`${item.rating} out of 5 stars`}>
-                          {'★'.repeat(item.rating)}
-                          {'☆'.repeat(Math.max(0, 5 - item.rating))}
+                          {[1, 2, 3, 4, 5].map((n) => (
+                            <StarIcon key={n} filled={n <= item.rating} size={13} />
+                          ))}
                         </span>
                       </div>
                       <div className="rating-entry-meta">

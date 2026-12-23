@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import TiltedCard from './TiltedCard';
 import SpecularButton from './SpecularButton';
+import StarIcon from './StarIcon';
 
 const SUNSET =
   'https://images.unsplash.com/photo-1778849097774-0ab2a873a858?w=900&q=80&auto=format&fit=crop';
@@ -55,7 +56,15 @@ export default function RatingModal({ trackName, onSubmit, onClose }) {
                   {step === 'stars' ? 'TRACK FEEDBACK' : 'SIGN YOUR RATING'}
                 </span>
                 <h2 className="panel-title">
-                  {step === 'stars' ? 'RATE THIS TRACK' : `${'★'.repeat(rating)}${'☆'.repeat(5 - rating)}`}
+                  {step === 'stars' ? (
+                    'RATE THIS TRACK'
+                  ) : (
+                    <span className="star-summary" aria-label={`${rating} out of 5 stars`}>
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <StarIcon key={n} filled={n <= rating} size={18} />
+                      ))}
+                    </span>
+                  )}
                 </h2>
               </div>
               <button
@@ -84,7 +93,7 @@ export default function RatingModal({ trackName, onSubmit, onClose }) {
                       onClick={() => handleSelectStar(n)}
                       aria-label={`Rate ${n} out of 5 stars`}
                     >
-                      ★
+                      <StarIcon filled={n <= activeStars} size={28} />
                     </button>
                   ))}
                 </div>
