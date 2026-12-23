@@ -27,8 +27,10 @@ export function initAudio(audioEl) {
     master = ctx.createGain();
     master.gain.value = 0.9;
     analyser = ctx.createAnalyser();
-    analyser.fftSize = 256;
-    analyser.smoothingTimeConstant = 0.72;
+    analyser.fftSize = 2048;
+    analyser.smoothingTimeConstant = 0.32;
+    analyser.minDecibels = -82;
+    analyser.maxDecibels = -12;
     master.connect(analyser);
     analyser.connect(ctx.destination);
   }

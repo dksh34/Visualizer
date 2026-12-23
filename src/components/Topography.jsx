@@ -693,6 +693,7 @@ const Topography = ({
   clickEffect = 'pulse',
   markers = 'none',
   glitch = 0,
+  beatTrigger = 0,
   intro = true,
   lightMode = false,
   dpr,
@@ -731,6 +732,7 @@ const Topography = ({
     clickEffect,
     markers: MARKER_STYLES[markers] ?? -1,
     glitch: clamp(glitch, 0, 1),
+    beatTrigger,
     intro,
     lightMode,
     dpr
@@ -899,6 +901,7 @@ const Topography = ({
       clock: 0,
       tilt: settingsRef.current.tilt,
       elevation: settingsRef.current.elevation,
+      lastBeatTrigger: settingsRef.current.beatTrigger || 0,
       scale: settingsRef.current.scale
     };
     state.rise = smoother(state.intro);
@@ -1333,9 +1336,16 @@ const Topography = ({
       else if (state.intro < 1) state.intro = Math.min(1, state.intro + dt / INTRO_SECONDS);
       state.rise = smoother(state.intro);
       const ease = reduce ? 1 : 1 - Math.exp(-dt / 0.4);
+      const elevEase = reduce ? 1 : 1 - Math.exp(-dt / 0.04);
       state.tilt += (s.tilt - state.tilt) * ease;
-      state.elevation += (s.elevation - state.elevation) * ease;
+      state.elevation += (s.elevation - state.elevation) * elevEase;
       state.scale = s.scale;
+
+      if (!reduce && s.beatTrigger && s.beatTrigger !== state.lastBeatTrigger) {
+        state.lastBeatTrigger = s.beatTrigger;
+        if (pulses.length >= MAX_PULSES) pulses.shift();
+        pulses.push({ x: state.travelX, z: state.travelZ - 2.2, age: 0 });
+      }
 
       state.clock += dt;
       const glitching = reduce ? 0 : s.glitch;

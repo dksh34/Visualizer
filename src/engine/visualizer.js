@@ -23,9 +23,20 @@ export class PixelVisualizer {
     this.angle = 0;
     this.smooth = new Float32Array(BAR_COUNT);
     this.values = new Float32Array(BAR_COUNT);
+    this.bandAvg = new Float32Array(BAR_COUNT / 2);
+    this.bandAvg.fill(0.22);
     this.sparks = [];
     this.rings = [];
+    this.subAvg = 0.25;
+    this.midAvg = 0.2;
+    this.highAvg = 0.15;
     this.bassEnv = 0;
+    this.beatPulse = 0;
+    this.snarePulse = 0;
+    this.highPulse = 0;
+    this.flux = 0;
+    this.beatCount = 0;
+    this.lastBeatAt = -1000;
     this.level = 0;
     this.lastRing = -1000;
     this.cdSource = null;
@@ -83,6 +94,11 @@ export class PixelVisualizer {
       peak: this.peak,
       level: this.level,
       bass: this.bassEnv,
+      beat: this.beatPulse,
+      snare: this.snarePulse,
+      high: this.highPulse,
+      flux: this.flux,
+      beatCount: this.beatCount,
       mode: this.mode,
     };
   }
@@ -148,51 +164,109 @@ export class PixelVisualizer {
 
   /* ----------------------------------------------------------- data input */
 
-  readLive(now) {
+  readLive(now, dt = 1 / 60) {
     const out = this.values;
     if (!this.analyser || !this.freq) return this.readAmbient(now);
     this.analyser.getByteFrequencyData(this.freq);
     const n = this.freq.length;
     const half = BAR_COUNT / 2;
-    const tSec = now * 0.001;
+    const sr = this.analyser.context?.sampleRate || 44100;
+    const binHz = sr / (this.analyser.fftSize || 2048);
 
-    let bass = 0;
-    for (let i = 1; i <= 5; i++) bass += this.freq[i];
-    bass /= 5 * 255;
+    // Helper: average normalized [0..1] energy between loHz and hiHz
+    const bandEnergy = (loHz, hiHz) => {
+      const lo = Math.max(0, Math.floor(loHz / binHz));
+      const hi = Math.min(n - 1, Math.max(lo, Math.ceil(hiHz / binHz)));
+      let sum = 0;
+      let peakBin = 0;
+      for (let b = lo; b <= hi; b++) {
+        const v = this.freq[b] / 255;
+        sum += v;
+        if (v > peakBin) peakBin = v;
+      }
+      const mean = sum / Math.max(1, hi - lo + 1);
+      return mean * 0.65 + peakBin * 0.35;
+    };
 
+    // 3 calibrated trap/music bands: Sub/Kick (35-130Hz), Mid/Snare (220-2200Hz), High/Hats (4200-14000Hz)
+    const sub = bandEnergy(35, 130);
+    const mid = bandEnergy(220, 2200);
+    const high = bandEnergy(4200, 14000);
+
+    // Adaptive running baselines (~220ms memory) so loud mastered tracks never pin at 1.0
+    const avgAlpha = 1 - Math.exp(-dt / 0.22);
+    this.subAvg += (sub - this.subAvg) * avgAlpha;
+    this.midAvg += (mid - this.midAvg) * avgAlpha;
+    this.highAvg += (high - this.highAvg) * avgAlpha;
+
+    // Positive spectral flux (beat onsets)
+    const subFlux = Math.max(0, sub - this.subAvg * 1.03);
+    const midFlux = Math.max(0, mid - this.midAvg * 1.05);
+    const highFlux = Math.max(0, high - this.highAvg * 1.06);
+
+    const kick = Math.min(1, subFlux * 5.2);
+    const snare = Math.min(1, midFlux * 4.6);
+    const hat = Math.min(1, highFlux * 4.2);
+
+    // Snappy beat-bounce envelopes: instant attack, crisp ~85ms decay
+    if (kick > this.beatPulse) this.beatPulse = kick;
+    else this.beatPulse *= Math.exp(-dt * 11.5);
+
+    if (snare > this.snarePulse) this.snarePulse = snare;
+    else this.snarePulse *= Math.exp(-dt * 13.0);
+
+    if (hat > this.highPulse) this.highPulse = hat;
+    else this.highPulse *= Math.exp(-dt * 15.0);
+
+    if (kick > 0.32 && now - this.lastBeatAt > 175) {
+      this.lastBeatAt = now;
+      this.beatCount += 1;
+    }
+
+    // Logarithmic 32-band mirrored equalizer (35Hz -> 14kHz) with per-band adaptive flux
+    const minFreq = 35;
+    const maxFreq = Math.min(14000, sr * 0.45);
+    const ratio = maxFreq / minFreq;
     let peak = 0;
-    let energySum = 0;
-    const floorBase = 0.18;
+    let fluxSum = 0;
+    const floorBase = 0.11;
 
     for (let k = 0; k < half; k++) {
-      const frac = k / Math.max(1, half - 1);
-      const idx = Math.floor(Math.pow(frac, 1.45) * (n - 18));
-      const span = 1 + Math.floor(frac * 3);
+      const f0 = minFreq * Math.pow(ratio, k / half);
+      const f1 = minFreq * Math.pow(ratio, (k + 1) / half);
+      const b0 = Math.max(0, Math.floor(f0 / binHz));
+      const b1 = Math.min(n - 1, Math.max(b0, Math.ceil(f1 / binHz)));
       let m = 0;
-      for (let j = 0; j < span; j++) {
-        m = Math.max(m, this.freq[Math.min(n - 1, idx + j)] || 0);
+      for (let b = b0; b <= b1; b++) {
+        const v = this.freq[b] / 255;
+        if (v > m) m = v;
       }
-      const raw = Math.max(0, Math.min(1, (m - 8) / 185));
-      energySum += raw;
 
-      // Mirror symmetrically across both halves so the 64-bar ring is always a complete, balanced circle
+      // Per-band adaptive baseline so every frequency band dances instead of pinning
+      this.bandAvg[k] += (m - this.bandAvg[k]) * avgAlpha;
+      const bFlux = Math.max(0, m - this.bandAvg[k] * 0.96);
+      fluxSum += bFlux;
+
+      const rel = Math.max(0, Math.min(1, (m - this.bandAvg[k] * 0.45) / Math.max(0.18, 1 - this.bandAvg[k] * 0.45)));
+      const bandBeatBoost = k < 10 ? this.beatPulse * 0.38 : k < 22 ? this.snarePulse * 0.3 : this.highPulse * 0.28;
+      const dance = Math.min(1, rel * 0.48 + bFlux * 3.8 + bandBeatBoost);
+
       const indices = [k, BAR_COUNT - 1 - k];
       for (const i of indices) {
-        const wave = 0.025 * Math.sin(tSec * 2.6 + i * 0.28);
-        const floor = floorBase + wave + bass * 0.1;
-        const target = Math.max(floor, Math.min(1, floor + raw * (1 - floor)));
+        const target = Math.max(floorBase, Math.min(1, floorBase + dance * (1 - floorBase)));
         const prev = this.smooth[i];
-        const next = target > prev ? prev + (target - prev) * 0.68 : prev + (target - prev) * 0.18;
+        const next = target > prev ? prev + (target - prev) * 0.84 : prev + (target - prev) * 0.28;
         this.smooth[i] = next;
         out[i] = next;
         peak = Math.max(peak, next);
       }
     }
 
-    const avgEnergy = energySum / half;
-    this.level += (avgEnergy - this.level) * 0.35;
+    this.flux = Math.min(1, (fluxSum / half) * 5.0);
+    const overall = sub * 0.45 + mid * 0.35 + high * 0.2;
+    this.level += (overall - this.level) * 0.35;
     this.peak = peak;
-    this.bassEnv = Math.max(bass, this.bassEnv - 0.035);
+    this.bassEnv = Math.max(this.beatPulse, this.bassEnv * Math.exp(-dt * 9.0));
     return out;
   }
 
@@ -205,15 +279,19 @@ export class PixelVisualizer {
         Math.sin(t * 0.7 + i * 0.35) * 0.5 +
         Math.sin(t * 1.31 + i * 0.11) * 0.32 +
         Math.sin(t * 0.43 - i * 0.53) * 0.3;
-      const target = 0.15 + 0.09 * (0.5 + 0.5 * n) + Math.random() * 0.015;
+      const target = 0.13 + 0.08 * (0.5 + 0.5 * n) + Math.random() * 0.015;
       const prev = this.smooth[i];
       this.smooth[i] = prev + (target - prev) * 0.12;
       out[i] = this.smooth[i];
       peak = Math.max(peak, out[i]);
     }
     this.peak = peak;
-    this.level += (0.08 - this.level) * 0.08;
-    this.bassEnv = Math.max(0, this.bassEnv - 0.02);
+    this.level += (0.06 - this.level) * 0.08;
+    this.beatPulse *= 0.85;
+    this.snarePulse *= 0.85;
+    this.highPulse *= 0.85;
+    this.flux *= 0.85;
+    this.bassEnv = Math.max(0, this.bassEnv - 0.03);
     return out;
   }
 
@@ -388,7 +466,7 @@ export class PixelVisualizer {
     this.angle += 0.045 * (dt * 60);
     if (this.angle > TAU) this.angle -= TAU;
 
-    const values = this.mode === 'live' ? this.readLive(now) : this.readAmbient(now);
+    const values = this.mode === 'live' ? this.readLive(now, dt) : this.readAmbient(now);
     this.updateEffects(dt, values, now);
     this.draw(values, now);
   }

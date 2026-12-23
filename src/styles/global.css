@@ -81,7 +81,7 @@ body {
 }
 
 .orb-pulse {
-  transition: transform 65ms ease-out;
+  transition: transform 42ms ease-out;
   will-change: transform;
 }
 

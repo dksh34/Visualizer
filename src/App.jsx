@@ -71,7 +71,15 @@ export default function App() {
   const [paused, setPaused] = useState(false);
   const [time, setTime] = useState({ current: 0, duration: 0 });
   const [listFocus, setListFocus] = useState(false);
-  const [audioMetrics, setAudioMetrics] = useState({ level: 0.08, bass: 0 });
+  const [audioMetrics, setAudioMetrics] = useState({
+    level: 0.06,
+    bass: 0,
+    beat: 0,
+    snare: 0,
+    high: 0,
+    flux: 0,
+    beatCount: 0,
+  });
   const [ratings, setRatings] = useState(loadSavedRatings);
   const [ratingOpen, setRatingOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -109,19 +117,32 @@ export default function App() {
 
   useEffect(() => {
     if (!isLive) {
-      setAudioMetrics({ level: 0.08, bass: 0 });
+      setAudioMetrics({ level: 0.06, bass: 0, beat: 0, snare: 0, high: 0, flux: 0, beatCount: 0 });
       return undefined;
     }
     const id = setInterval(() => {
       const s = engineRef.current?.stats();
       if (!s) return;
       setAudioMetrics((prev) => {
-        if (Math.abs(prev.level - s.level) < 0.005 && Math.abs(prev.bass - s.bass) < 0.005) {
+        if (
+          prev.beatCount === s.beatCount &&
+          Math.abs(prev.beat - s.beat) < 0.005 &&
+          Math.abs(prev.snare - s.snare) < 0.005 &&
+          Math.abs(prev.flux - s.flux) < 0.005
+        ) {
           return prev;
         }
-        return { level: s.level, bass: s.bass };
+        return {
+          level: s.level,
+          bass: s.bass,
+          beat: s.beat,
+          snare: s.snare,
+          high: s.high,
+          flux: s.flux,
+          beatCount: s.beatCount,
+        };
       });
-    }, 33);
+    }, 20);
     return () => clearInterval(id);
   }, [isLive]);
 
@@ -391,17 +412,17 @@ export default function App() {
 
   const showTopography = VIZ_PHASES.has(phase);
 
-  const topoElevation = 0.55 + audioMetrics.bass * 1.9 + audioMetrics.level * 0.85;
-  const topoGlow = 0.38 + audioMetrics.level * 1.55 + audioMetrics.bass * 0.6;
-  const topoBrightness = 0.68 + audioMetrics.level * 0.95 + audioMetrics.bass * 0.45;
-  const topoLineWidth = 1.0 + audioMetrics.bass * 1.35;
-  const topoMorph = isLive ? audioMetrics.bass * 0.42 : 0;
-  const topoGlitch = audioMetrics.bass > 0.45 ? Math.min(0.55, (audioMetrics.bass - 0.45) * 1.1) : 0;
+  const topoElevation = 0.42 + audioMetrics.beat * 1.95 + audioMetrics.snare * 0.45;
+  const topoGlow = 0.3 + audioMetrics.beat * 1.65 + audioMetrics.snare * 0.55;
+  const topoBrightness = 0.62 + audioMetrics.beat * 1.15 + audioMetrics.snare * 0.4;
+  const topoLineWidth = 0.95 + audioMetrics.beat * 1.55;
+  const topoMorph = isLive ? audioMetrics.beat * 0.85 : 0;
+  const topoGlitch = audioMetrics.beat > 0.55 ? Math.min(0.6, (audioMetrics.beat - 0.55) * 1.25) : 0;
 
   const orbLevel = isLive
-    ? Math.min(1, 0.1 + audioMetrics.level * 1.45 + audioMetrics.bass * 0.65)
-    : 0.1;
-  const orbScale = isLive ? 1 + audioMetrics.bass * 0.1 + audioMetrics.level * 0.06 : 1;
+    ? Math.min(1, 0.05 + audioMetrics.beat * 0.95 + audioMetrics.snare * 0.45 + audioMetrics.flux * 0.35)
+    : 0.08;
+  const orbScale = isLive ? 1 + audioMetrics.beat * 0.16 + audioMetrics.snare * 0.06 : 1;
 
   return (
     <div className="stage" data-phase={phase}>
@@ -429,6 +450,7 @@ export default function App() {
             fog={0.38}
             brightness={topoBrightness}
             glitch={topoGlitch}
+            beatTrigger={audioMetrics.beatCount}
             mouseInteraction={false}
             parallax={0}
             clickEffect="none"
@@ -447,8 +469,8 @@ export default function App() {
             size="clamp(210px, 34vmin, 310px)"
             color="#2852f5"
             highlight="#38f2ff"
-            speed={isLive ? 1.2 + audioMetrics.bass * 1.4 : 0.6}
-            intensity={0.95 + audioMetrics.bass * 0.65}
+            speed={isLive ? 0.8 + audioMetrics.beat * 2.8 + audioMetrics.snare * 1.2 : 0.55}
+            intensity={0.85 + audioMetrics.beat * 0.95 + audioMetrics.snare * 0.35}
             sensitivity={1.5}
             followPointer={false}
             ariaLabel="Music-reactive signal orb"
