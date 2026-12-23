@@ -57,18 +57,26 @@ body {
 }
 
 .waves-backdrop {
-  -webkit-mask-image: radial-gradient(
-    ellipse 38% 60% at 50% 52%,
-    transparent 0%,
-    rgba(0, 0, 0, 0.14) 48%,
-    rgba(0, 0, 0, 0.9) 80%,
+  -webkit-mask-image: linear-gradient(
+    to right,
+    #000000 0%,
+    #000000 18%,
+    rgba(0, 0, 0, 0.75) 26%,
+    transparent 35%,
+    transparent 65%,
+    rgba(0, 0, 0, 0.75) 74%,
+    #000000 82%,
     #000000 100%
   );
-  mask-image: radial-gradient(
-    ellipse 38% 60% at 50% 52%,
-    transparent 0%,
-    rgba(0, 0, 0, 0.14) 48%,
-    rgba(0, 0, 0, 0.9) 80%,
+  mask-image: linear-gradient(
+    to right,
+    #000000 0%,
+    #000000 18%,
+    rgba(0, 0, 0, 0.75) 26%,
+    transparent 35%,
+    transparent 65%,
+    rgba(0, 0, 0, 0.75) 74%,
+    #000000 82%,
     #000000 100%
   );
 }

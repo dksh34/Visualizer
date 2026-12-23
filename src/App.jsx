@@ -471,9 +471,9 @@ export default function App() {
               perspective={0.45}
               blur={0.6}
               glow={1}
-              position={0.76}
-              fade={0.15}
-              opacity={0.76}
+              position={0.74}
+              fade={0}
+              opacity={0.78}
               mouseInteraction
             />
           </div>
