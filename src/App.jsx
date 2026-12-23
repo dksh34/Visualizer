@@ -35,6 +35,7 @@ const PHASE = {
 
 const LIVE_PHASES = new Set([PHASE.INTRO, PHASE.CONNECTED, PHASE.PLAY, PHASE.OUTRO, PHASE.DISCONNECTED]);
 const MEDIA_PHASES = new Set([PHASE.PLAY, PHASE.OUTRO, PHASE.DISCONNECTED, PHASE.ENDED]);
+const VIZ_PHASES = new Set([PHASE.INTRO, PHASE.CONNECTED, PHASE.PLAY, PHASE.OUTRO, PHASE.DISCONNECTED, PHASE.ENDED]);
 const RATINGS_KEY = 'the-visualizer:ratings:v1';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -52,6 +53,7 @@ function loadSavedRatings() {
 
 export default function App() {
   const canvasRef = useRef(null);
+  const cdCanvasRef = useRef(null);
   const audioRef = useRef(null);
   const engineRef = useRef(null);
   const flashRef = useRef(null);
@@ -81,7 +83,7 @@ export default function App() {
   /* ------------------------------------------------------------ lifecycle */
 
   useEffect(() => {
-    const engine = new PixelVisualizer(canvasRef.current);
+    const engine = new PixelVisualizer(canvasRef.current, cdCanvasRef.current);
     engineRef.current = engine;
     return () => {
       engine.destroy();
@@ -114,12 +116,12 @@ export default function App() {
       const s = engineRef.current?.stats();
       if (!s) return;
       setAudioMetrics((prev) => {
-        if (Math.abs(prev.level - s.level) < 0.008 && Math.abs(prev.bass - s.bass) < 0.008) {
+        if (Math.abs(prev.level - s.level) < 0.005 && Math.abs(prev.bass - s.bass) < 0.005) {
           return prev;
         }
         return { level: s.level, bass: s.bass };
       });
-    }, 80);
+    }, 33);
     return () => clearInterval(id);
   }, [isLive]);
 
@@ -387,15 +389,19 @@ export default function App() {
           ? 'PAUSED'
           : 'NOW PLAYING';
 
-  const topoElevation = 0.72 + audioMetrics.bass * 1.45 + audioMetrics.level * 0.65;
-  const topoGlow = 0.48 + audioMetrics.level * 1.1;
-  const topoBrightness = 0.78 + audioMetrics.level * 0.72;
-  const topoLineWidth = 1.15 + audioMetrics.bass * 0.85;
-  const topoGlitch = audioMetrics.bass > 0.52 ? Math.min(0.45, (audioMetrics.bass - 0.52) * 0.9) : 0;
+  const showTopography = VIZ_PHASES.has(phase);
+
+  const topoElevation = 0.55 + audioMetrics.bass * 1.9 + audioMetrics.level * 0.85;
+  const topoGlow = 0.38 + audioMetrics.level * 1.55 + audioMetrics.bass * 0.6;
+  const topoBrightness = 0.68 + audioMetrics.level * 0.95 + audioMetrics.bass * 0.45;
+  const topoLineWidth = 1.0 + audioMetrics.bass * 1.35;
+  const topoMorph = isLive ? audioMetrics.bass * 0.42 : 0;
+  const topoGlitch = audioMetrics.bass > 0.45 ? Math.min(0.55, (audioMetrics.bass - 0.45) * 1.1) : 0;
 
   const orbLevel = isLive
-    ? Math.min(1, 0.14 + audioMetrics.level * 1.15 + audioMetrics.bass * 0.45)
-    : 0.12;
+    ? Math.min(1, 0.1 + audioMetrics.level * 1.45 + audioMetrics.bass * 0.65)
+    : 0.1;
+  const orbScale = isLive ? 1 + audioMetrics.bass * 0.1 + audioMetrics.level * 0.06 : 1;
 
   return (
     <div className="stage" data-phase={phase}>
@@ -407,44 +413,50 @@ export default function App() {
         cursorColorOnTarget="#ff3df2"
       />
 
-      <div className="topo-backdrop" aria-hidden="true">
-        <Topography
-          color="#38f2ff"
-          lineCount={22}
-          lineWidth={topoLineWidth}
-          elevation={topoElevation}
-          foreground={0.22}
-          tilt={34}
-          speed={0}
-          morph={0}
-          glow={topoGlow}
-          depthOfField={0.35}
-          fog={0.38}
-          brightness={topoBrightness}
-          glitch={topoGlitch}
-          mouseInteraction
-          hoverEffect="lift"
-          clickEffect="pulse"
-          intro={false}
-        />
-      </div>
+      {showTopography && (
+        <div className="topo-backdrop" aria-hidden="true">
+          <Topography
+            color="#38f2ff"
+            lineCount={22}
+            lineWidth={topoLineWidth}
+            elevation={topoElevation}
+            foreground={0.22}
+            tilt={34}
+            speed={0}
+            morph={topoMorph}
+            glow={topoGlow}
+            depthOfField={0.35}
+            fog={0.38}
+            brightness={topoBrightness}
+            glitch={topoGlitch}
+            mouseInteraction={false}
+            parallax={0}
+            clickEffect="none"
+            intro={false}
+          />
+        </div>
+      )}
+
+      <canvas ref={canvasRef} className="viz-canvas viz-canvas--bars" />
 
       <div className="orb-center" aria-hidden="true">
-        <SignalOrb
-          state={isLive ? 'speaking' : 'listening'}
-          level={orbLevel}
-          size="clamp(235px, 42vmin, 380px)"
-          color="#2852f5"
-          highlight="#38f2ff"
-          speed={isLive ? 1.15 + audioMetrics.bass * 0.8 : 0.65}
-          intensity={1.0 + audioMetrics.bass * 0.45}
-          sensitivity={1.25}
-          followPointer
-          ariaLabel="Music-reactive signal orb"
-        />
+        <div className="orb-pulse" style={{ transform: `scale(${orbScale.toFixed(3)})` }}>
+          <SignalOrb
+            state={isLive ? 'speaking' : 'listening'}
+            level={orbLevel}
+            size="clamp(210px, 34vmin, 310px)"
+            color="#2852f5"
+            highlight="#38f2ff"
+            speed={isLive ? 1.2 + audioMetrics.bass * 1.4 : 0.6}
+            intensity={0.95 + audioMetrics.bass * 0.65}
+            sensitivity={1.5}
+            followPointer={false}
+            ariaLabel="Music-reactive signal orb"
+          />
+        </div>
       </div>
 
-      <canvas ref={canvasRef} className="viz-canvas" />
+      <canvas ref={cdCanvasRef} className="viz-canvas viz-canvas--cd" />
       <div className="scanlines" aria-hidden="true" />
 
       <div className="ui">

@@ -11,9 +11,11 @@ const STEP = 3; // block + 1px gap
  * Draws the rotating CD, the 64-bar radial equalizer, sparks and shockwaves.
  */
 export class PixelVisualizer {
-  constructor(canvas) {
+  constructor(canvas, cdCanvas = null) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: true });
+    this.cdCanvas = cdCanvas;
+    this.cdCtx = cdCanvas ? cdCanvas.getContext('2d', { alpha: true }) : null;
     this.analyser = null;
     this.freq = null;
     this.mode = 'ambient';
@@ -100,13 +102,21 @@ export class PixelVisualizer {
     this.canvas.style.height = `${vh}px`;
     this.ctx.imageSmoothingEnabled = false;
 
+    if (this.cdCanvas && this.cdCtx) {
+      this.cdCanvas.width = w;
+      this.cdCanvas.height = h;
+      this.cdCanvas.style.width = `${vw}px`;
+      this.cdCanvas.style.height = `${vh}px`;
+      this.cdCtx.imageSmoothingEnabled = false;
+    }
+
     this.cx = Math.round(w / 2);
     this.cy = Math.round(h / 2);
     this.R = Math.min(w, h) / 2;
-    this.cdR = Math.max(18, Math.min(52, Math.round(this.R * 0.25)));
-    this.gap = this.cdR > 30 ? 5 : 4;
-    const budget = this.R - 8 - this.cdR - this.gap;
-    this.barMax = Math.max(14, Math.round(budget * 0.72));
+    this.cdR = Math.max(18, Math.min(46, Math.round(this.R * 0.22)));
+    this.gap = Math.max(6, Math.round(this.cdR * 0.36));
+    const budget = this.R - 6 - (this.cdR + this.gap);
+    this.barMax = Math.max(22, Math.round(budget * 0.92));
     this.rebuildSprite();
   }
 
@@ -152,27 +162,27 @@ export class PixelVisualizer {
 
     let peak = 0;
     let energySum = 0;
-    const floorBase = 0.16;
+    const floorBase = 0.18;
 
     for (let k = 0; k < half; k++) {
       const frac = k / Math.max(1, half - 1);
-      const idx = Math.floor(Math.pow(frac, 1.55) * (n - 18));
+      const idx = Math.floor(Math.pow(frac, 1.45) * (n - 18));
       const span = 1 + Math.floor(frac * 3);
       let m = 0;
       for (let j = 0; j < span; j++) {
         m = Math.max(m, this.freq[Math.min(n - 1, idx + j)] || 0);
       }
-      const raw = Math.max(0, Math.min(1, (m - 12) / 225));
+      const raw = Math.max(0, Math.min(1, (m - 8) / 185));
       energySum += raw;
 
       // Mirror symmetrically across both halves so the 64-bar ring is always a complete, balanced circle
       const indices = [k, BAR_COUNT - 1 - k];
       for (const i of indices) {
-        const wave = 0.025 * Math.sin(tSec * 2.4 + i * 0.28);
-        const floor = floorBase + wave + bass * 0.08;
+        const wave = 0.025 * Math.sin(tSec * 2.6 + i * 0.28);
+        const floor = floorBase + wave + bass * 0.1;
         const target = Math.max(floor, Math.min(1, floor + raw * (1 - floor)));
         const prev = this.smooth[i];
-        const next = target > prev ? prev + (target - prev) * 0.56 : prev + (target - prev) * 0.16;
+        const next = target > prev ? prev + (target - prev) * 0.68 : prev + (target - prev) * 0.18;
         this.smooth[i] = next;
         out[i] = next;
         peak = Math.max(peak, next);
@@ -180,9 +190,9 @@ export class PixelVisualizer {
     }
 
     const avgEnergy = energySum / half;
-    this.level += (avgEnergy - this.level) * 0.25;
+    this.level += (avgEnergy - this.level) * 0.35;
     this.peak = peak;
-    this.bassEnv = Math.max(bass, this.bassEnv - 0.03);
+    this.bassEnv = Math.max(bass, this.bassEnv - 0.035);
     return out;
   }
 
@@ -336,7 +346,12 @@ export class PixelVisualizer {
   }
 
   drawCd() {
-    const { ctx, cx, cy, sprite } = this;
+    const ctx = this.cdCtx || this.ctx;
+    const { cx, cy, sprite, w, h } = this;
+    if (this.cdCtx) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, w, h);
+    }
     const d = sprite.width;
     ctx.save();
     ctx.translate(cx, cy);
@@ -346,7 +361,7 @@ export class PixelVisualizer {
     ctx.restore();
 
     // soft glow ring around the disc
-    ctx.strokeStyle = 'rgba(120,240,255,0.10)';
+    ctx.strokeStyle = 'rgba(120,240,255,0.14)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.arc(cx, cy, this.cdR + 1.5, 0, TAU);

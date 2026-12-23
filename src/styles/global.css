@@ -52,21 +52,12 @@ body {
   position: absolute;
   inset: 0;
   z-index: 0;
-}
-
-.orb-center {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  display: grid;
-  place-items: center;
   pointer-events: none;
 }
 
 .viz-canvas {
   position: absolute;
   inset: 0;
-  z-index: 2;
   display: block;
   width: 100%;
   height: 100%;
@@ -74,6 +65,28 @@ body {
   image-rendering: crisp-edges;
   image-rendering: pixelated;
   background: transparent;
+}
+
+.viz-canvas--bars {
+  z-index: 1;
+}
+
+.orb-center {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.orb-pulse {
+  transition: transform 65ms ease-out;
+  will-change: transform;
+}
+
+.viz-canvas--cd {
+  z-index: 3;
 }
 
 .scanlines {
