@@ -36,4 +36,10 @@ i made a viusalizer, i used code components, i learnt js, and somewhat of the js
 
 Thats the end bro, no need to scroll. Merry Christmas too gng
 
-## ANNNND MERRY CHRISTMAS 
+## ANNNND MERRY CHRISTMAS
+
+# Tests
+
+- `npm run test:backdrops` — Playwright suite: every backdrop component run 5× against synthetic sound patterns (ballad / pop / edm / trap / ambient), asserting ~60fps animation, detected beats, zero page errors and zero WebGL context loss; plus an all-10-components stress run, engine checks (every visualizer style × palette, CD art patterns, carousel shot painters, catalog counts/descriptions), and the full marketplace click-through (tabs → detail → carousel → buy).
+- `npm run test:app` — boots the real app in Chromium: loads a track, opens the shop, buys & equips a live backdrop, plays, swaps themes (verifies the theme hue actually repaints), and checks the wallet math. Screenshots land in `screenshots/`.
+- `npm run build` — production build.
