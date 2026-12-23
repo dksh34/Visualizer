@@ -1,5 +1,4 @@
-// Procedural Collaborapix-style pixel-art CD sprite.
-// Pure JS (no DOM) so it can run in the browser fallback AND in scripts/gen-cd.mjs.
+
 
 const BAYER = [
   [0, 8, 2, 10],
