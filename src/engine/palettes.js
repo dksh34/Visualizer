@@ -13,6 +13,8 @@ export const PALETTES = {
   vampire: { kind: 'range', from: 330, to: 358, drift: 0.16 },
   ocean: { kind: 'range', from: 190, to: 250, drift: 0.14 },
   mono: { kind: 'range', from: 186, to: 206, drift: 0.1, sat: 45 },
+  candy: { kind: 'range', from: 300, to: 358, drift: 0.2 },
+  sunset: { kind: 'range', from: 340, to: 400, drift: 0.12 },
 };
 
 /** Hue for bar `i` of `count`, given its value `v` and the running hue phase. */

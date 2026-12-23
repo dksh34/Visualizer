@@ -584,6 +584,12 @@ export class PixelVisualizer {
         return this.drawWave(values);
       case 'blocks':
         return this.drawBlocks(values);
+      case 'comet':
+        return this.drawComet(values);
+      case 'petal':
+        return this.drawPetal(values);
+      case 'split':
+        return this.drawSplit(values);
       default:
         return this.drawClassic(values);
     }
