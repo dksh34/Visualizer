@@ -4,26 +4,6 @@ A retro 16-bit pixel-art CD audio visualizer built with React, Vite, Web Audio A
 
 **Live site:** https://the-visualizer.dksh34.workers.dev
 
-## What's in here
+# Description
 
-- **Home screen** with a spinning pixel CD, a liquid blob, an ambient rainbow equalizer, spotlight particle rays, and side wave ribbons.
-- **Music-reactive visualizer** where the 64-bar radial equalizer, fluid center blob, and 3D topographic terrain all bounce and react to beats, melodies, and subtle details in any track.
-- **Custom tracks & CD art** — add or remove your own audio files anytime (the default beat stays locked), swap the CD image, and rate tracks after they finish into the ratings menu.
-
-![Visualizer playback](screenshots/visualizer.jpg)
-![Home screen](screenshots/home.png)
-![Ratings drawer](screenshots/ratings.png)
-
-## Run it locally
-
-```bash
-npm install
-npm run dev
-```
-
-To build and deploy to Cloudflare Workers:
-
-```bash
-npm run build
-cf deploy dist
-```
+i made a viusalizer, i used code components, i learnt js, and somewhat of the js was tricky, and also hackatime disconnected and i didnt checkso whever the hackatime says is not the real time ive spent more than2 hours or even more, and you can add your own music, ( theresa  default track ), custom cd art, and visualisers.
