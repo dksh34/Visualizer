@@ -34,10 +34,10 @@ float haze(vec2 p) {
 }
 
 float speechRipple(float a, float t, float energy) {
-  float roll = sin(2.0*a + t*3.1 + 0.6*sin(2.4*t));
-  float swell = sin(3.0*a - t*3.9 + 1.2*sin(1.9*t));
-  float ripple = sin(5.0*a + t*5.8 + roll) + 0.5*sin(7.0*a - t*4.4 + swell);
-  return (0.51 + 0.49*energy) * (0.038*roll + 0.045*swell + 0.019*ripple);
+  float roll = sin(2.0*a + t*3.4 + 0.7*sin(2.6*t));
+  float swell = sin(3.0*a - t*4.3 + 1.2*sin(2.1*t));
+  float ripple = sin(5.0*a + t*6.4 + roll) + 0.55*sin(7.0*a - t*5.1 + swell) + 0.3*sin(9.0*a + t*7.5);
+  return (0.28 + 1.45*energy) * (0.048*roll + 0.056*swell + 0.026*ripple);
 }
 
 void main() {
@@ -45,11 +45,11 @@ void main() {
   float t = time;
   float energy = motion.x, listen = motion.y, wave = motion.z, speak = motion.w;
   float small = 1.0 - smoothstep(36.0, 124.0, resolution.y);
-  float radius = 0.84 + 0.024*listen + 0.006*sin(t*2.0) + energy*0.076 - 0.018*speak;
+  float radius = 0.74 + 0.024*listen + 0.008*sin(t*2.2) + energy*0.175 - 0.012*speak;
   float ripple = speechRipple(atan(uv.y, uv.x + 0.00001), t, energy);
-  ripple *= speak * smoothstep(0.0, 0.68, length(uv));
-  float peak = max(0.0, radius + ripple - 0.92);
-  radius += ripple - peak * peak / (peak + 0.07);
+  ripple *= (0.35 + 0.95*speak) * smoothstep(0.0, 0.55, length(uv));
+  float peak = max(0.0, radius + ripple - 0.96);
+  radius += ripple - peak * peak / (peak + 0.08);
 
   vec2 p = uv / radius;
   float phase = (5.1 - small*0.4)*p.x - 3.2*t + 0.34*sin(p.x*2.4 + t*1.6) - cursor.x*0.7;
@@ -219,8 +219,11 @@ export default function SignalOrb({
       speaking += (Number(opts.state === 'speaking') - speaking) * k;
       const speech = 0.16 + 0.68 * Math.abs(Math.sin(8 * time) * Math.sin(5.4 * time + 0.72));
       const signal = opts.level ?? speaking * speech + listening * (0.24 + 0.15 * Math.sin(time * 5));
-      const amplitude = Math.max(0, Math.min(1, signal * opts.sensitivity));
-      if (!freeze) energy += (amplitude - energy) * (still ? 1 : 1 - Math.exp(-dt * 16));
+      const amplitude = Math.max(0, Math.min(1.25, signal * opts.sensitivity));
+      if (!freeze) {
+        const rate = amplitude > energy ? 34 : 14;
+        energy += (amplitude - energy) * (still ? 1 : 1 - Math.exp(-dt * rate));
+      }
       if (!still) time += dt * velocity * opts.speed;
       px += ((opts.followPointer && !still ? x : 0) - px) * k;
       py += ((opts.followPointer && !still ? y : 0) - py) * k;

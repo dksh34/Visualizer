@@ -18,22 +18,32 @@ export class PixelVisualizer {
     this.cdCtx = cdCanvas ? cdCanvas.getContext('2d', { alpha: true }) : null;
     this.analyser = null;
     this.freq = null;
+    this.timeData = null;
     this.mode = 'ambient';
     this.colorPhase = 0;
     this.angle = 0;
     this.smooth = new Float32Array(BAR_COUNT);
     this.values = new Float32Array(BAR_COUNT);
     this.bandAvg = new Float32Array(BAR_COUNT / 2);
-    this.bandAvg.fill(0.22);
+    this.bandAvg.fill(0.16);
+    this.bandPeak = new Float32Array(BAR_COUNT / 2);
+    this.bandPeak.fill(0.28);
+    this.prevBand = new Float32Array(BAR_COUNT / 2);
     this.sparks = [];
     this.rings = [];
-    this.subAvg = 0.25;
-    this.midAvg = 0.2;
-    this.highAvg = 0.15;
+    this.subAvg = 0.18;
+    this.midAvg = 0.15;
+    this.highAvg = 0.12;
+    this.subPeak = 0.3;
+    this.midPeak = 0.25;
+    this.highPeak = 0.22;
+    this.rmsAvg = 0.08;
     this.bassEnv = 0;
     this.beatPulse = 0;
     this.snarePulse = 0;
     this.highPulse = 0;
+    this.melodyLevel = 0;
+    this.microPulse = 0;
     this.flux = 0;
     this.beatCount = 0;
     this.lastBeatAt = -1000;
@@ -72,11 +82,13 @@ export class PixelVisualizer {
     window.removeEventListener('resize', this._onResize);
     this.analyser = null;
     this.freq = null;
+    this.timeData = null;
   }
 
   setAnalyser(analyser) {
     this.analyser = analyser || null;
     this.freq = analyser ? new Uint8Array(analyser.frequencyBinCount) : null;
+    this.timeData = analyser ? new Uint8Array(analyser.fftSize) : null;
   }
 
   setMode(mode) {
@@ -97,6 +109,8 @@ export class PixelVisualizer {
       beat: this.beatPulse,
       snare: this.snarePulse,
       high: this.highPulse,
+      melody: this.melodyLevel,
+      micro: this.microPulse,
       flux: this.flux,
       beatCount: this.beatCount,
       mode: this.mode,
@@ -168,12 +182,25 @@ export class PixelVisualizer {
     const out = this.values;
     if (!this.analyser || !this.freq) return this.readAmbient(now);
     this.analyser.getByteFrequencyData(this.freq);
+
+    // Time-domain instantaneous RMS & micro-transient detection (catches quiet plucks, vocals, breaths)
+    let waveRms = 0;
+    if (this.timeData) {
+      this.analyser.getByteTimeDomainData(this.timeData);
+      let sq = 0;
+      const tLen = this.timeData.length;
+      for (let i = 0; i < tLen; i += 2) {
+        const s = (this.timeData[i] - 128) / 128;
+        sq += s * s;
+      }
+      waveRms = Math.sqrt(sq / (tLen / 2));
+    }
+
     const n = this.freq.length;
     const half = BAR_COUNT / 2;
     const sr = this.analyser.context?.sampleRate || 44100;
     const binHz = sr / (this.analyser.fftSize || 2048);
 
-    // Helper: average normalized [0..1] energy between loHz and hiHz
     const bandEnergy = (loHz, hiHz) => {
       const lo = Math.max(0, Math.floor(loHz / binHz));
       const hi = Math.min(n - 1, Math.max(lo, Math.ceil(hiHz / binHz)));
@@ -185,30 +212,46 @@ export class PixelVisualizer {
         if (v > peakBin) peakBin = v;
       }
       const mean = sum / Math.max(1, hi - lo + 1);
-      return mean * 0.65 + peakBin * 0.35;
+      return mean * 0.6 + peakBin * 0.4;
     };
 
-    // 3 calibrated trap/music bands: Sub/Kick (35-130Hz), Mid/Snare (220-2200Hz), High/Hats (4200-14000Hz)
-    const sub = bandEnergy(35, 130);
-    const mid = bandEnergy(220, 2200);
-    const high = bandEnergy(4200, 14000);
+    // 4 genre-agnostic musical bands: Sub/Kick, Warmth/Vocals, Presence/Lead, Air/Sparkle
+    const sub = bandEnergy(30, 140);
+    const warmth = bandEnergy(140, 1000);
+    const presence = bandEnergy(1000, 4200);
+    const high = bandEnergy(4200, 15500);
+    const mid = warmth * 0.55 + presence * 0.45;
 
-    // Adaptive running baselines (~220ms memory) so loud mastered tracks never pin at 1.0
-    const avgAlpha = 1 - Math.exp(-dt / 0.22);
+    // Dual-timescale Automatic Gain Control (AGC):
+    // Fast baseline (~200ms) for onset flux + slow rolling ceiling (~2.8s) so quiet acoustic & loud trap both use full range
+    const avgAlpha = 1 - Math.exp(-dt / 0.2);
+    const peakDecay = Math.exp(-dt / 2.8);
+
     this.subAvg += (sub - this.subAvg) * avgAlpha;
     this.midAvg += (mid - this.midAvg) * avgAlpha;
     this.highAvg += (high - this.highAvg) * avgAlpha;
+    this.rmsAvg += (waveRms - this.rmsAvg) * avgAlpha;
 
-    // Positive spectral flux (beat onsets)
-    const subFlux = Math.max(0, sub - this.subAvg * 1.03);
-    const midFlux = Math.max(0, mid - this.midAvg * 1.05);
-    const highFlux = Math.max(0, high - this.highAvg * 1.06);
+    this.subPeak = Math.max(sub, this.subPeak * peakDecay, 0.14);
+    this.midPeak = Math.max(mid, this.midPeak * peakDecay, 0.12);
+    this.highPeak = Math.max(high, this.highPeak * peakDecay, 0.1);
 
-    const kick = Math.min(1, subFlux * 5.2);
-    const snare = Math.min(1, midFlux * 4.6);
-    const hat = Math.min(1, highFlux * 4.2);
+    // Normalized per-band levels [0..1] adapted to the current track's loudness
+    const normSub = Math.min(1, sub / this.subPeak);
+    const normMid = Math.min(1, mid / this.midPeak);
+    const normHigh = Math.min(1, high / this.highPeak);
 
-    // Snappy beat-bounce envelopes: instant attack, crisp ~85ms decay
+    // AGC-scaled positive spectral flux (catches both subtle acoustic attacks and heavy 808 kicks)
+    const subFlux = Math.max(0, sub - this.subAvg * 1.02) / Math.max(0.16, this.subPeak);
+    const midFlux = Math.max(0, mid - this.midAvg * 1.03) / Math.max(0.14, this.midPeak);
+    const highFlux = Math.max(0, high - this.highAvg * 1.04) / Math.max(0.12, this.highPeak);
+    const rmsFlux = Math.max(0, waveRms - this.rmsAvg * 1.03) / Math.max(0.06, this.rmsAvg + 0.04);
+
+    const kick = Math.min(1, subFlux * 3.8 + rmsFlux * 0.45);
+    const snare = Math.min(1, midFlux * 3.6 + rmsFlux * 0.35);
+    const hat = Math.min(1, highFlux * 3.4);
+
+    // Snappy beat-bounce envelopes: instant attack, crisp decay
     if (kick > this.beatPulse) this.beatPulse = kick;
     else this.beatPulse *= Math.exp(-dt * 11.5);
 
@@ -216,20 +259,25 @@ export class PixelVisualizer {
     else this.snarePulse *= Math.exp(-dt * 13.0);
 
     if (hat > this.highPulse) this.highPulse = hat;
-    else this.highPulse *= Math.exp(-dt * 15.0);
+    else this.highPulse *= Math.exp(-dt * 14.5);
 
-    if (kick > 0.32 && now - this.lastBeatAt > 175) {
+    // Smooth melody/vocal body level (so quiet sustained notes & vocals always breathe visibly)
+    const melodyTarget = Math.min(1, normMid * 0.65 + normHigh * 0.2 + normSub * 0.15);
+    this.melodyLevel += (melodyTarget - this.melodyLevel) * (1 - Math.exp(-dt * 9.0));
+
+    if ((kick > 0.3 || (snare > 0.48 && rmsFlux > 0.25)) && now - this.lastBeatAt > 170) {
       this.lastBeatAt = now;
       this.beatCount += 1;
     }
 
-    // Logarithmic 32-band mirrored equalizer (35Hz -> 14kHz) with per-band adaptive flux
-    const minFreq = 35;
-    const maxFreq = Math.min(14000, sr * 0.45);
+    // Logarithmic 32-band mirrored equalizer (32Hz -> 15kHz) with per-band AGC + frame-to-frame micro-flux
+    const minFreq = 32;
+    const maxFreq = Math.min(15000, sr * 0.46);
     const ratio = maxFreq / minFreq;
     let peak = 0;
     let fluxSum = 0;
-    const floorBase = 0.11;
+    let microSum = 0;
+    const floorBase = 0.08;
 
     for (let k = 0; k < half; k++) {
       const f0 = minFreq * Math.pow(ratio, k / half);
@@ -242,29 +290,44 @@ export class PixelVisualizer {
         if (v > m) m = v;
       }
 
-      // Per-band adaptive baseline so every frequency band dances instead of pinning
+      // Per-band AGC: adapts to both quiet ambient/classical and loud trap/EDM
       this.bandAvg[k] += (m - this.bandAvg[k]) * avgAlpha;
-      const bFlux = Math.max(0, m - this.bandAvg[k] * 0.96);
-      fluxSum += bFlux;
+      this.bandPeak[k] = Math.max(m, this.bandPeak[k] * peakDecay, 0.12);
+      const delta = Math.max(0, m - this.prevBand[k]);
+      this.prevBand[k] = m;
 
-      const rel = Math.max(0, Math.min(1, (m - this.bandAvg[k] * 0.45) / Math.max(0.18, 1 - this.bandAvg[k] * 0.45)));
-      const bandBeatBoost = k < 10 ? this.beatPulse * 0.38 : k < 22 ? this.snarePulse * 0.3 : this.highPulse * 0.28;
-      const dance = Math.min(1, rel * 0.48 + bFlux * 3.8 + bandBeatBoost);
+      const bFlux = Math.max(0, m - this.bandAvg[k] * 0.94) / this.bandPeak[k];
+      const bMicro = delta / this.bandPeak[k];
+      fluxSum += bFlux;
+      microSum += bMicro;
+
+      const rel = Math.max(0, Math.min(1, (m - this.bandAvg[k] * 0.38) / Math.max(0.12, this.bandPeak[k] - this.bandAvg[k] * 0.38)));
+      const zoneBoost =
+        k < 9
+          ? this.beatPulse * 0.36
+          : k < 21
+            ? this.snarePulse * 0.28 + this.melodyLevel * 0.14
+            : this.highPulse * 0.32 + bMicro * 1.4;
+      const dance = Math.min(1, rel * 0.44 + bFlux * 2.4 + bMicro * 1.9 + zoneBoost);
 
       const indices = [k, BAR_COUNT - 1 - k];
       for (const i of indices) {
         const target = Math.max(floorBase, Math.min(1, floorBase + dance * (1 - floorBase)));
         const prev = this.smooth[i];
-        const next = target > prev ? prev + (target - prev) * 0.84 : prev + (target - prev) * 0.28;
+        const next = target > prev ? prev + (target - prev) * 0.86 : prev + (target - prev) * 0.28;
         this.smooth[i] = next;
         out[i] = next;
         peak = Math.max(peak, next);
       }
     }
 
-    this.flux = Math.min(1, (fluxSum / half) * 5.0);
-    const overall = sub * 0.45 + mid * 0.35 + high * 0.2;
-    this.level += (overall - this.level) * 0.35;
+    this.flux = Math.min(1, (fluxSum / half) * 2.8);
+    const microTarget = Math.min(1, (microSum / half) * 5.2 + rmsFlux * 0.85);
+    if (microTarget > this.microPulse) this.microPulse = microTarget;
+    else this.microPulse *= Math.exp(-dt * 15.0);
+
+    const overall = normSub * 0.38 + normMid * 0.42 + normHigh * 0.2;
+    this.level += (overall - this.level) * 0.38;
     this.peak = peak;
     this.bassEnv = Math.max(this.beatPulse, this.bassEnv * Math.exp(-dt * 9.0));
     return out;
@@ -279,7 +342,7 @@ export class PixelVisualizer {
         Math.sin(t * 0.7 + i * 0.35) * 0.5 +
         Math.sin(t * 1.31 + i * 0.11) * 0.32 +
         Math.sin(t * 0.43 - i * 0.53) * 0.3;
-      const target = 0.13 + 0.08 * (0.5 + 0.5 * n) + Math.random() * 0.015;
+      const target = 0.11 + 0.08 * (0.5 + 0.5 * n) + Math.random() * 0.015;
       const prev = this.smooth[i];
       this.smooth[i] = prev + (target - prev) * 0.12;
       out[i] = this.smooth[i];
@@ -290,6 +353,8 @@ export class PixelVisualizer {
     this.beatPulse *= 0.85;
     this.snarePulse *= 0.85;
     this.highPulse *= 0.85;
+    this.melodyLevel *= 0.9;
+    this.microPulse *= 0.85;
     this.flux *= 0.85;
     this.bassEnv = Math.max(0, this.bassEnv - 0.03);
     return out;
@@ -302,7 +367,7 @@ export class PixelVisualizer {
     if (this.mode === 'live') {
       for (let i = 0; i < BAR_COUNT; i++) {
         const v = values[i];
-        if (v > 0.74 && Math.random() < 0.16) {
+        if (v > 0.62 && Math.random() < 0.18 + this.highPulse * 0.15) {
           const a = -Math.PI / 2 + (i / BAR_COUNT) * TAU;
           const rr = this.cdR + this.gap + v * this.barMax;
           this.sparks.push({

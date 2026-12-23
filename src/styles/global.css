@@ -81,8 +81,8 @@ body {
 }
 
 .orb-pulse {
-  transition: transform 42ms ease-out;
-  will-change: transform;
+  transition: transform 34ms ease-out, filter 45ms ease-out;
+  will-change: transform, filter;
 }
 
 .viz-canvas--cd {

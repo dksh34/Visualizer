@@ -77,6 +77,8 @@ export default function App() {
     beat: 0,
     snare: 0,
     high: 0,
+    melody: 0,
+    micro: 0,
     flux: 0,
     beatCount: 0,
   });
@@ -117,7 +119,17 @@ export default function App() {
 
   useEffect(() => {
     if (!isLive) {
-      setAudioMetrics({ level: 0.06, bass: 0, beat: 0, snare: 0, high: 0, flux: 0, beatCount: 0 });
+      setAudioMetrics({
+        level: 0.06,
+        bass: 0,
+        beat: 0,
+        snare: 0,
+        high: 0,
+        melody: 0,
+        micro: 0,
+        flux: 0,
+        beatCount: 0,
+      });
       return undefined;
     }
     const id = setInterval(() => {
@@ -126,9 +138,10 @@ export default function App() {
       setAudioMetrics((prev) => {
         if (
           prev.beatCount === s.beatCount &&
-          Math.abs(prev.beat - s.beat) < 0.005 &&
-          Math.abs(prev.snare - s.snare) < 0.005 &&
-          Math.abs(prev.flux - s.flux) < 0.005
+          Math.abs(prev.beat - s.beat) < 0.004 &&
+          Math.abs(prev.snare - s.snare) < 0.004 &&
+          Math.abs(prev.melody - s.melody) < 0.004 &&
+          Math.abs(prev.micro - s.micro) < 0.004
         ) {
           return prev;
         }
@@ -138,11 +151,13 @@ export default function App() {
           beat: s.beat,
           snare: s.snare,
           high: s.high,
+          melody: s.melody,
+          micro: s.micro,
           flux: s.flux,
           beatCount: s.beatCount,
         };
       });
-    }, 20);
+    }, 18);
     return () => clearInterval(id);
   }, [isLive]);
 
@@ -412,17 +427,36 @@ export default function App() {
 
   const showTopography = VIZ_PHASES.has(phase);
 
-  const topoElevation = 0.42 + audioMetrics.beat * 1.95 + audioMetrics.snare * 0.45;
-  const topoGlow = 0.3 + audioMetrics.beat * 1.65 + audioMetrics.snare * 0.55;
-  const topoBrightness = 0.62 + audioMetrics.beat * 1.15 + audioMetrics.snare * 0.4;
-  const topoLineWidth = 0.95 + audioMetrics.beat * 1.55;
-  const topoMorph = isLive ? audioMetrics.beat * 0.85 : 0;
-  const topoGlitch = audioMetrics.beat > 0.55 ? Math.min(0.6, (audioMetrics.beat - 0.55) * 1.25) : 0;
+  const topoElevation =
+    0.32 + audioMetrics.melody * 0.55 + audioMetrics.micro * 0.45 + audioMetrics.beat * 1.85 + audioMetrics.snare * 0.5;
+  const topoGlow = 0.25 + audioMetrics.melody * 0.5 + audioMetrics.high * 0.65 + audioMetrics.beat * 1.55;
+  const topoBrightness = 0.55 + audioMetrics.melody * 0.35 + audioMetrics.micro * 0.3 + audioMetrics.beat * 1.15;
+  const topoLineWidth = 0.9 + audioMetrics.melody * 0.35 + audioMetrics.beat * 1.55;
+  const topoMorph = isLive ? audioMetrics.melody * 0.28 + audioMetrics.micro * 0.55 + audioMetrics.beat * 1.15 : 0;
+  const topoGlitch = audioMetrics.beat > 0.52 ? Math.min(0.65, (audioMetrics.beat - 0.52) * 1.35) : 0;
 
   const orbLevel = isLive
-    ? Math.min(1, 0.05 + audioMetrics.beat * 0.95 + audioMetrics.snare * 0.45 + audioMetrics.flux * 0.35)
+    ? Math.min(
+        1.2,
+        0.06 +
+          audioMetrics.melody * 0.45 +
+          audioMetrics.micro * 0.5 +
+          audioMetrics.beat * 0.9 +
+          audioMetrics.snare * 0.42 +
+          audioMetrics.high * 0.28
+      )
     : 0.08;
-  const orbScale = isLive ? 1 + audioMetrics.beat * 0.16 + audioMetrics.snare * 0.06 : 1;
+  const orbScale = isLive
+    ? 0.94 +
+      audioMetrics.melody * 0.09 +
+      audioMetrics.micro * 0.06 +
+      audioMetrics.beat * 0.22 +
+      audioMetrics.snare * 0.08
+    : 1;
+  const orbGlowPx = isLive ? Math.round(12 + audioMetrics.beat * 34 + audioMetrics.melody * 16 + audioMetrics.high * 12) : 10;
+  const orbGlowAlpha = isLive
+    ? Math.min(0.95, 0.28 + audioMetrics.beat * 0.55 + audioMetrics.melody * 0.22).toFixed(2)
+    : '0.24';
 
   return (
     <div className="stage" data-phase={phase}>
@@ -462,16 +496,30 @@ export default function App() {
       <canvas ref={canvasRef} className="viz-canvas viz-canvas--bars" />
 
       <div className="orb-center" aria-hidden="true">
-        <div className="orb-pulse" style={{ transform: `scale(${orbScale.toFixed(3)})` }}>
+        <div
+          className="orb-pulse"
+          style={{
+            transform: `scale(${orbScale.toFixed(3)})`,
+            filter: `drop-shadow(0 0 ${orbGlowPx}px rgba(56, 242, 255, ${orbGlowAlpha}))`,
+          }}
+        >
           <SignalOrb
             state={isLive ? 'speaking' : 'listening'}
             level={orbLevel}
             size="clamp(210px, 34vmin, 310px)"
             color="#2852f5"
             highlight="#38f2ff"
-            speed={isLive ? 0.8 + audioMetrics.beat * 2.8 + audioMetrics.snare * 1.2 : 0.55}
-            intensity={0.85 + audioMetrics.beat * 0.95 + audioMetrics.snare * 0.35}
-            sensitivity={1.5}
+            speed={
+              isLive
+                ? 0.75 +
+                  audioMetrics.melody * 1.4 +
+                  audioMetrics.micro * 1.8 +
+                  audioMetrics.beat * 3.2 +
+                  audioMetrics.high * 1.5
+                : 0.55
+            }
+            intensity={0.8 + audioMetrics.melody * 0.4 + audioMetrics.beat * 1.1 + audioMetrics.snare * 0.45}
+            sensitivity={1.75}
             followPointer={false}
             ariaLabel="Music-reactive signal orb"
           />
