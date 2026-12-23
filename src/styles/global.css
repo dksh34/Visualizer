@@ -56,6 +56,23 @@ body {
   pointer-events: none;
 }
 
+.waves-backdrop {
+  -webkit-mask-image: radial-gradient(
+    ellipse 38% 60% at 50% 52%,
+    transparent 0%,
+    rgba(0, 0, 0, 0.14) 48%,
+    rgba(0, 0, 0, 0.9) 80%,
+    #000000 100%
+  );
+  mask-image: radial-gradient(
+    ellipse 38% 60% at 50% 52%,
+    transparent 0%,
+    rgba(0, 0, 0, 0.14) 48%,
+    rgba(0, 0, 0, 0.9) 80%,
+    #000000 100%
+  );
+}
+
 .rays-backdrop {
   position: absolute;
   inset: 0;

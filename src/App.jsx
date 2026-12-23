@@ -469,11 +469,11 @@ export default function App() {
               ribbons={3}
               spacing={28}
               perspective={0.45}
-              blur={0.7}
-              glow={0.95}
-              position={0.78}
-              fade={0.85}
-              opacity={0.48}
+              blur={0.6}
+              glow={1}
+              position={0.76}
+              fade={0.15}
+              opacity={0.76}
               mouseInteraction
             />
           </div>
