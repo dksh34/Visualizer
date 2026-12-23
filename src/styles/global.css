@@ -114,10 +114,6 @@ body {
     linear-gradient(to right, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0) 12%, rgba(0, 0, 0, 0) 88%, rgba(0, 0, 0, 0.35));
 }
 
-.stage[data-phase='HOME'] .vignette {
-  opacity: 0.4;
-}
-
 .flash {
   position: absolute;
   inset: 0;

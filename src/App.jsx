@@ -410,20 +410,20 @@ export default function App() {
           audioMetrics.snare * 0.42 +
           audioMetrics.high * 0.28
       )
-    : Math.min(0.95, 0.2 + audioMetrics.level * 0.95 + audioMetrics.micro * 0.25);
+    : Math.min(1.15, 0.12 + audioMetrics.level * 1.05 + audioMetrics.micro * 0.35);
   const orbScale = isLive
     ? 0.94 +
       audioMetrics.melody * 0.09 +
       audioMetrics.micro * 0.06 +
       audioMetrics.beat * 0.22 +
       audioMetrics.snare * 0.08
-    : 0.95 + audioMetrics.level * 0.14 + audioMetrics.melody * 0.05;
+    : 0.92 + audioMetrics.level * 0.22 + audioMetrics.melody * 0.06;
   const orbGlowPx = isLive
     ? Math.round(12 + audioMetrics.beat * 34 + audioMetrics.melody * 16 + audioMetrics.high * 12)
-    : Math.round(14 + audioMetrics.level * 26);
+    : Math.round(12 + audioMetrics.level * 34);
   const orbGlowAlpha = isLive
     ? Math.min(0.95, 0.28 + audioMetrics.beat * 0.55 + audioMetrics.melody * 0.22).toFixed(2)
-    : Math.min(0.85, 0.32 + audioMetrics.level * 0.42).toFixed(2);
+    : Math.min(0.9, 0.28 + audioMetrics.level * 0.55).toFixed(2);
 
   return (
     <div className="stage" data-phase={phase}>
@@ -461,19 +461,16 @@ export default function App() {
       ) : (
         <div className="rays-backdrop" aria-hidden="true">
           <ParticleRays
-            color="#4ef6ff"
-            particleColor="#ffe4ff"
-            intensity={1.65}
+            color="#38f2ff"
+            particleColor="#ff7ce5"
+            intensity={1.05}
             angle={0}
-            spread={1.55}
-            length={1.25}
-            rayCount={18}
-            particleCount={20000}
-            particleSize={1.35}
-            speed={1.35}
-            sparkle={1.85}
-            hoverRadius={0.22}
-            rippleStrength={1.5}
+            spread={1.15}
+            length={1.05}
+            particleCount={14000}
+            speed={1}
+            sparkle={1.15}
+            rippleStrength={1.15}
             intro
           />
         </div>
@@ -502,14 +499,14 @@ export default function App() {
                   audioMetrics.micro * 1.8 +
                   audioMetrics.beat * 3.2 +
                   audioMetrics.high * 1.5
-                : 0.9 + audioMetrics.level * 1.35
+                : 1.15 + audioMetrics.level * 2.4
             }
             intensity={
               isLive
                 ? 0.8 + audioMetrics.melody * 0.4 + audioMetrics.beat * 1.1 + audioMetrics.snare * 0.45
-                : 0.95 + audioMetrics.level * 0.55
+                : 0.9 + audioMetrics.level * 0.85
             }
-            sensitivity={isLive ? 1.75 : 1.45}
+            sensitivity={isLive ? 1.75 : 1.7}
             followPointer={false}
             ariaLabel="Music-reactive signal orb"
           />
