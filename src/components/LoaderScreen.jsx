@@ -33,7 +33,8 @@ export default function LoaderScreen({ tracks, cdName, onAddFiles, onCdFile, onM
             <SpecularButton
               size="sm"
               radius={0}
-              className="btn-pixel"
+              className="btn-pixel cursor-target"
+              data-cursor-label="AUDIO"
               textColor="#eaffff"
               lineColor="#7df3ff"
               baseColor="#123037"
@@ -48,7 +49,8 @@ export default function LoaderScreen({ tracks, cdName, onAddFiles, onCdFile, onM
             <SpecularButton
               size="sm"
               radius={0}
-              className="btn-pixel"
+              className="btn-pixel cursor-target"
+              data-cursor-label="CD ART"
               textColor="#f4ffe6"
               lineColor="#c6ff5e"
               baseColor="#1d2b10"
@@ -72,7 +74,8 @@ export default function LoaderScreen({ tracks, cdName, onAddFiles, onCdFile, onM
             <SpecularButton
               size="md"
               radius={0}
-              className="btn-pixel btn-pixel--wide"
+              className="btn-pixel btn-pixel--wide cursor-target"
+              data-cursor-label="MOUNT"
               disabled={!canMount}
               textColor="#06131a"
               lineColor="#ffffff"

@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import LoaderScreen from './components/LoaderScreen';
 import TracklistCard from './components/TracklistCard';
+import HomeDeckCard from './components/HomeDeckCard';
 import MediaBar from './components/MediaBar';
 import ActionPanel from './components/ActionPanel';
+import RatingModal from './components/RatingModal';
+import RatingsMenu from './components/RatingsMenu';
 import SpecularButton from './components/SpecularButton';
+import Topography from './components/Topography';
+import SignalOrb from './components/SignalOrb';
+import TargetCursor from './components/TargetCursor';
 import { PixelVisualizer } from './engine/visualizer';
 import {
   initAudio,
   getAnalyser,
   resumeAudio,
-  playSeekStatic,
-  stopSeekStatic,
   speakVocal,
   speakTTS,
   cancelVoice,
@@ -31,8 +35,20 @@ const PHASE = {
 
 const LIVE_PHASES = new Set([PHASE.INTRO, PHASE.CONNECTED, PHASE.PLAY, PHASE.OUTRO, PHASE.DISCONNECTED]);
 const MEDIA_PHASES = new Set([PHASE.PLAY, PHASE.OUTRO, PHASE.DISCONNECTED, PHASE.ENDED]);
+const RATINGS_KEY = 'the-visualizer:ratings:v1';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function loadSavedRatings() {
+  try {
+    const raw = window.localStorage.getItem(RATINGS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 export default function App() {
   const canvasRef = useRef(null);
@@ -53,6 +69,11 @@ export default function App() {
   const [paused, setPaused] = useState(false);
   const [time, setTime] = useState({ current: 0, duration: 0 });
   const [listFocus, setListFocus] = useState(false);
+  const [audioMetrics, setAudioMetrics] = useState({ level: 0.08, bass: 0 });
+  const [ratings, setRatings] = useState(loadSavedRatings);
+  const [ratingOpen, setRatingOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [hasRatedRun, setHasRatedRun] = useState(false);
 
   const isLive = LIVE_PHASES.has(phase) && !paused;
   const mode = isLive ? 'live' : 'ambient';
@@ -85,6 +106,24 @@ export default function App() {
   }, [mode]);
 
   useEffect(() => {
+    if (!isLive) {
+      setAudioMetrics({ level: 0.08, bass: 0 });
+      return undefined;
+    }
+    const id = setInterval(() => {
+      const s = engineRef.current?.stats();
+      if (!s) return;
+      setAudioMetrics((prev) => {
+        if (Math.abs(prev.level - s.level) < 0.008 && Math.abs(prev.bass - s.bass) < 0.008) {
+          return prev;
+        }
+        return { level: s.level, bass: s.bass };
+      });
+    }, 80);
+    return () => clearInterval(id);
+  }, [isLive]);
+
+  useEffect(() => {
     if (!MEDIA_PHASES.has(phase)) return undefined;
     const id = setInterval(() => {
       const a = audioRef.current;
@@ -96,6 +135,14 @@ export default function App() {
   useEffect(() => {
     if (cdSource) engineRef.current?.setCdSource(cdSource);
   }, [cdSource]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(RATINGS_KEY, JSON.stringify(ratings));
+    } catch {
+      /* storage unavailable */
+    }
+  }, [ratings]);
 
   /* -------------------------------------------------------------- helpers */
 
@@ -117,7 +164,6 @@ export default function App() {
 
   const haltSequence = useCallback(() => {
     seqRef.current += 1;
-    stopSeekStatic();
     cancelVoice();
     cancelTTS();
   }, []);
@@ -165,7 +211,7 @@ export default function App() {
     setPhase(PHASE.HOME);
   };
 
-  /** IDLE -> INTRO_STATIC -> CONNECTED -> PLAYING */
+  /** HOME -> INTRO -> CONNECTED (voice) -> PLAYING */
   const startDisc = async () => {
     const track = tracks[selected];
     if (!track) return;
@@ -173,6 +219,9 @@ export default function App() {
     resumeAudio();
     syncAnalyser();
     haltSequence();
+    setRatingOpen(false);
+    setMenuOpen(false);
+    setHasRatedRun(false);
 
     const id = ++seqRef.current;
     const alive = () => seqRef.current === id;
@@ -188,9 +237,8 @@ export default function App() {
     setPaused(false);
     setPhase(PHASE.INTRO);
     flash('bright');
-    playSeekStatic(3.6, 0.3);
 
-    await sleep(3600);
+    await sleep(520);
     if (!alive()) return;
 
     flash('soft');
@@ -217,7 +265,7 @@ export default function App() {
     setPhase(PHASE.PLAY);
   };
 
-  /** natural end -> OUTRO_STATIC -> DISCONNECTED -> ENDED */
+  /** natural end -> OUTRO -> DISCONNECTED (voice) -> ENDED */
   const handleEnded = async () => {
     haltSequence();
     const id = ++seqRef.current;
@@ -226,13 +274,13 @@ export default function App() {
     setPaused(false);
     setTime((t) => ({ ...t, current: t.duration }));
     setPhase(PHASE.OUTRO);
-    playSeekStatic(3.2, 0.26);
 
-    await sleep(3200);
+    await sleep(420);
     if (!alive()) return;
 
     setPhase(PHASE.DISCONNECTED);
     const voiceDuration = speakVocal('disconnected');
+    speakTTS('Disconnected');
     await sleep(Math.max(1150, voiceDuration * 1000 + 160));
     if (!alive()) return;
 
@@ -271,6 +319,8 @@ export default function App() {
     const audio = audioRef.current;
     if (!audio) return;
     haltSequence();
+    setRatingOpen(false);
+    setHasRatedRun(false);
     try {
       audio.currentTime = 0;
     } catch {
@@ -286,6 +336,7 @@ export default function App() {
   const goHome = useCallback(
     (focusList = false) => {
       haltSequence();
+      setRatingOpen(false);
       const audio = audioRef.current;
       if (audio) {
         try {
@@ -306,6 +357,23 @@ export default function App() {
     [haltSequence]
   );
 
+  const handleRatingSubmit = ({ trackName, rating, author, anonymous }) => {
+    const now = new Date();
+    const dateLabel = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const entry = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      trackName: trackName.toUpperCase(),
+      rating,
+      author,
+      anonymous,
+      dateLabel,
+    };
+    setRatings((prev) => [entry, ...prev]);
+    setHasRatedRun(true);
+    setRatingOpen(false);
+    setMenuOpen(true);
+  };
+
   /* --------------------------------------------------------------- render */
 
   const showChrome = phase === PHASE.IDLE || phase === PHASE.HOME || phase === PHASE.ENDED;
@@ -319,8 +387,63 @@ export default function App() {
           ? 'PAUSED'
           : 'NOW PLAYING';
 
+  const topoElevation = 0.72 + audioMetrics.bass * 1.45 + audioMetrics.level * 0.65;
+  const topoGlow = 0.48 + audioMetrics.level * 1.1;
+  const topoBrightness = 0.78 + audioMetrics.level * 0.72;
+  const topoLineWidth = 1.15 + audioMetrics.bass * 0.85;
+  const topoGlitch = audioMetrics.bass > 0.52 ? Math.min(0.45, (audioMetrics.bass - 0.52) * 0.9) : 0;
+
+  const orbLevel = isLive
+    ? Math.min(1, 0.14 + audioMetrics.level * 1.15 + audioMetrics.bass * 0.45)
+    : 0.12;
+
   return (
     <div className="stage" data-phase={phase}>
+      <TargetCursor
+        spinDuration={2}
+        hideDefaultCursor
+        parallaxOn
+        cursorColor="#38f2ff"
+        cursorColorOnTarget="#ff3df2"
+      />
+
+      <div className="topo-backdrop" aria-hidden="true">
+        <Topography
+          color="#38f2ff"
+          lineCount={22}
+          lineWidth={topoLineWidth}
+          elevation={topoElevation}
+          foreground={0.22}
+          tilt={34}
+          speed={0}
+          morph={0}
+          glow={topoGlow}
+          depthOfField={0.35}
+          fog={0.38}
+          brightness={topoBrightness}
+          glitch={topoGlitch}
+          mouseInteraction
+          hoverEffect="lift"
+          clickEffect="pulse"
+          intro={false}
+        />
+      </div>
+
+      <div className="orb-center" aria-hidden="true">
+        <SignalOrb
+          state={isLive ? 'speaking' : 'listening'}
+          level={orbLevel}
+          size="clamp(235px, 42vmin, 380px)"
+          color="#2852f5"
+          highlight="#38f2ff"
+          speed={isLive ? 1.15 + audioMetrics.bass * 0.8 : 0.65}
+          intensity={1.0 + audioMetrics.bass * 0.45}
+          sensitivity={1.25}
+          followPointer
+          ariaLabel="Music-reactive signal orb"
+        />
+      </div>
+
       <canvas ref={canvasRef} className="viz-canvas" />
       <div className="scanlines" aria-hidden="true" />
 
@@ -330,6 +453,14 @@ export default function App() {
             <h1 className="heading">THE VISUALIZER</h1>
           </header>
         )}
+
+        <RatingsMenu
+          open={menuOpen}
+          ratings={ratings}
+          onToggle={() => setMenuOpen((v) => !v)}
+          onClose={() => setMenuOpen(false)}
+          onClear={() => setRatings([])}
+        />
 
         {phase === PHASE.IDLE && (
           <LoaderScreen
@@ -342,13 +473,25 @@ export default function App() {
         )}
 
         {phase === PHASE.HOME && (
-          <TracklistCard
-            tracks={tracks}
-            selected={selected}
-            onSelect={setSelected}
-            onAddFiles={() => audioInputRef.current?.click()}
-            focused={listFocus}
-          />
+          <>
+            <TracklistCard
+              tracks={tracks}
+              selected={selected}
+              onSelect={setSelected}
+              onAddFiles={() => audioInputRef.current?.click()}
+              focused={listFocus}
+            />
+            <HomeDeckCard
+              track={track}
+              selected={selected}
+              totalTracks={tracks.length}
+              cdName={cdName}
+              ratingsCount={ratings.length}
+              onCdFile={() => cdInputRef.current?.click()}
+              onAddFiles={() => audioInputRef.current?.click()}
+              onOpenRatings={() => setMenuOpen(true)}
+            />
+          </>
         )}
 
         <div className="bottom-dock">
@@ -356,7 +499,8 @@ export default function App() {
             <SpecularButton
               size="md"
               radius={0}
-              className="btn-pixel btn-pixel--start"
+              className="btn-pixel btn-pixel--start cursor-target"
+              data-cursor-label="PLAY DISC"
               textColor="#06131a"
               lineColor="#ffffff"
               baseColor="#0b2b31"
@@ -387,9 +531,22 @@ export default function App() {
           )}
 
           {phase === PHASE.ENDED && (
-            <ActionPanel onHome={() => goHome(false)} onSelectNew={() => goHome(true)} />
+            <ActionPanel
+              onHome={() => goHome(false)}
+              onSelectNew={() => goHome(true)}
+              onRate={() => setRatingOpen(true)}
+              hasRated={hasRatedRun}
+            />
           )}
         </div>
+
+        {ratingOpen && (
+          <RatingModal
+            trackName={track?.name}
+            onSubmit={handleRatingSubmit}
+            onClose={() => setRatingOpen(false)}
+          />
+        )}
       </div>
 
       <div className="vignette" aria-hidden="true" />

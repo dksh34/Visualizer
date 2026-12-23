@@ -26,7 +26,21 @@ export default function TracklistCard({ tracks, selected, onSelect, onAddFiles, 
         <div className="panel panel--tracklist">
           <div className="panel-head panel-head--row">
             <span className="panel-kicker">DISC CHANGER</span>
-            <span className="chip">{String(tracks.length).padStart(2, '0')}</span>
+            <div className="tracklist-head-right">
+              <span className="chip">{String(tracks.length).padStart(2, '0')}</span>
+              <SpecularButton
+                size="sm"
+                radius={0}
+                className="btn-pixel btn-pixel--mini cursor-target"
+                data-cursor-label="ADD"
+                textColor="#eaffff"
+                lineColor="#7df3ff"
+                baseColor="#123037"
+                onClick={onAddFiles}
+              >
+                [+ADD]
+              </SpecularButton>
+            </div>
           </div>
 
           <ul className="track-list">
@@ -34,24 +48,12 @@ export default function TracklistCard({ tracks, selected, onSelect, onAddFiles, 
             {tracks.map((t, i) => (
               <li
                 key={t.id}
-                className={`track-row${selected === i ? ' is-active' : ''}`}
+                className={`track-row cursor-target${selected === i ? ' is-active' : ''}`}
+                data-cursor-label="SELECT"
                 onClick={() => onSelect(i)}
               >
                 <span className="track-name">{trackLabel(i, t.name)}</span>
-                <SpecularButton
-                  size="sm"
-                  radius={0}
-                  className="btn-pixel btn-pixel--mini"
-                  textColor="#eaffff"
-                  lineColor="#7df3ff"
-                  baseColor="#123037"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onAddFiles();
-                  }}
-                >
-                  [+ADD]
-                </SpecularButton>
+                {selected === i && <span className="track-active-dot">▶</span>}
               </li>
             ))}
           </ul>

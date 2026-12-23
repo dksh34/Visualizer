@@ -54,7 +54,8 @@ export default function MediaBar({
           <div className="mb-scrub">
             <span className="mb-time">{formatTime(shown)}</span>
             <input
-              className="seek"
+              className="seek cursor-target"
+              data-cursor-label="SEEK"
               type="range"
               min={0}
               max={duration > 0 ? duration : 1}
@@ -93,7 +94,8 @@ export default function MediaBar({
             <SpecularButton
               size="sm"
               radius={0}
-              className="btn-pixel"
+              className="btn-pixel cursor-target"
+              data-cursor-label="-10S"
               textColor="#eaffff"
               lineColor="#7df3ff"
               baseColor="#123037"
@@ -106,7 +108,8 @@ export default function MediaBar({
               <SpecularButton
                 size="sm"
                 radius={0}
-                className="btn-pixel btn-pixel--primary"
+                className="btn-pixel btn-pixel--primary cursor-target"
+                data-cursor-label="REPLAY"
                 textColor="#06131a"
                 lineColor="#ffffff"
                 baseColor="#0b2b31"
@@ -121,7 +124,8 @@ export default function MediaBar({
               <SpecularButton
                 size="sm"
                 radius={0}
-                className="btn-pixel btn-pixel--primary"
+                className="btn-pixel btn-pixel--primary cursor-target"
+                data-cursor-label={paused ? 'PLAY' : 'PAUSE'}
                 textColor="#06131a"
                 lineColor="#ffffff"
                 baseColor="#2a3a0b"
@@ -137,7 +141,8 @@ export default function MediaBar({
             <SpecularButton
               size="sm"
               radius={0}
-              className="btn-pixel"
+              className="btn-pixel cursor-target"
+              data-cursor-label="+10S"
               textColor="#eaffff"
               lineColor="#7df3ff"
               baseColor="#123037"

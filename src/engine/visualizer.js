@@ -13,7 +13,7 @@ const STEP = 3; // block + 1px gap
 export class PixelVisualizer {
   constructor(canvas) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d', { alpha: false });
+    this.ctx = canvas.getContext('2d', { alpha: true });
     this.analyser = null;
     this.freq = null;
     this.mode = 'ambient';
@@ -24,6 +24,7 @@ export class PixelVisualizer {
     this.sparks = [];
     this.rings = [];
     this.bassEnv = 0;
+    this.level = 0;
     this.lastRing = -1000;
     this.cdSource = null;
     this.cdNative = null;
@@ -75,7 +76,13 @@ export class PixelVisualizer {
   }
 
   stats() {
-    return { fps: this.fps, peak: this.peak, mode: this.mode };
+    return {
+      fps: this.fps,
+      peak: this.peak,
+      level: this.level,
+      bass: this.bassEnv,
+      mode: this.mode,
+    };
   }
 
   /* --------------------------------------------------------------- layout */
@@ -96,10 +103,10 @@ export class PixelVisualizer {
     this.cx = Math.round(w / 2);
     this.cy = Math.round(h / 2);
     this.R = Math.min(w, h) / 2;
-    this.cdR = Math.max(18, Math.min(58, Math.round(this.R * 0.28)));
+    this.cdR = Math.max(18, Math.min(52, Math.round(this.R * 0.25)));
     this.gap = this.cdR > 30 ? 5 : 4;
     const budget = this.R - 8 - this.cdR - this.gap;
-    this.barMax = Math.max(12, Math.round(budget * 0.72));
+    this.barMax = Math.max(14, Math.round(budget * 0.72));
     this.rebuildSprite();
   }
 
@@ -136,24 +143,44 @@ export class PixelVisualizer {
     if (!this.analyser || !this.freq) return this.readAmbient(now);
     this.analyser.getByteFrequencyData(this.freq);
     const n = this.freq.length;
+    const half = BAR_COUNT / 2;
+    const tSec = now * 0.001;
+
     let bass = 0;
     for (let i = 1; i <= 5; i++) bass += this.freq[i];
     bass /= 5 * 255;
 
     let peak = 0;
-    for (let i = 0; i < BAR_COUNT; i++) {
-      const t = i / BAR_COUNT;
-      const idx = Math.floor(Math.pow(t, 1.7) * (n - 16));
-      const span = 1 + Math.floor(t * 3);
+    let energySum = 0;
+    const floorBase = 0.16;
+
+    for (let k = 0; k < half; k++) {
+      const frac = k / Math.max(1, half - 1);
+      const idx = Math.floor(Math.pow(frac, 1.55) * (n - 18));
+      const span = 1 + Math.floor(frac * 3);
       let m = 0;
-      for (let k = 0; k < span; k++) m = Math.max(m, this.freq[Math.min(n - 1, idx + k)] || 0);
-      const v = Math.max(0, Math.min(1, (m - 16) / 232));
-      peak = Math.max(peak, v);
-      const prev = this.smooth[i];
-      const next = v > prev ? prev + (v - prev) * 0.55 : prev + (v - prev) * 0.14;
-      this.smooth[i] = next;
-      out[i] = next;
+      for (let j = 0; j < span; j++) {
+        m = Math.max(m, this.freq[Math.min(n - 1, idx + j)] || 0);
+      }
+      const raw = Math.max(0, Math.min(1, (m - 12) / 225));
+      energySum += raw;
+
+      // Mirror symmetrically across both halves so the 64-bar ring is always a complete, balanced circle
+      const indices = [k, BAR_COUNT - 1 - k];
+      for (const i of indices) {
+        const wave = 0.025 * Math.sin(tSec * 2.4 + i * 0.28);
+        const floor = floorBase + wave + bass * 0.08;
+        const target = Math.max(floor, Math.min(1, floor + raw * (1 - floor)));
+        const prev = this.smooth[i];
+        const next = target > prev ? prev + (target - prev) * 0.56 : prev + (target - prev) * 0.16;
+        this.smooth[i] = next;
+        out[i] = next;
+        peak = Math.max(peak, next);
+      }
     }
+
+    const avgEnergy = energySum / half;
+    this.level += (avgEnergy - this.level) * 0.25;
     this.peak = peak;
     this.bassEnv = Math.max(bass, this.bassEnv - 0.03);
     return out;
@@ -168,13 +195,14 @@ export class PixelVisualizer {
         Math.sin(t * 0.7 + i * 0.35) * 0.5 +
         Math.sin(t * 1.31 + i * 0.11) * 0.32 +
         Math.sin(t * 0.43 - i * 0.53) * 0.3;
-      const target = 0.1 + 0.11 * (0.5 + 0.5 * n) + Math.random() * 0.02;
+      const target = 0.15 + 0.09 * (0.5 + 0.5 * n) + Math.random() * 0.015;
       const prev = this.smooth[i];
       this.smooth[i] = prev + (target - prev) * 0.12;
       out[i] = this.smooth[i];
       peak = Math.max(peak, out[i]);
     }
     this.peak = peak;
+    this.level += (0.08 - this.level) * 0.08;
     this.bassEnv = Math.max(0, this.bassEnv - 0.02);
     return out;
   }
@@ -228,8 +256,14 @@ export class PixelVisualizer {
   draw(values, now) {
     const { ctx, w, h } = this;
     ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = '#060608';
-    ctx.fillRect(0, 0, w, h);
+    ctx.clearRect(0, 0, w, h);
+
+    // continuous base ring anchor so the circle always reads as unified
+    ctx.strokeStyle = `hsla(${this.colorPhase.toFixed(1)},100%,65%,0.22)`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(this.cx, this.cy, this.cdR + this.gap - 1, 0, TAU);
+    ctx.stroke();
 
     // shockwave rings
     for (const ring of this.rings) {
