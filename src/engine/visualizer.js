@@ -336,26 +336,29 @@ export class PixelVisualizer {
   readAmbient(now) {
     const out = this.values;
     const t = now * 0.001;
+    // Shared rhythmic breathing wave so the rainbow bars and SignalOrb move in sync on Home
+    const pulse = 0.5 + 0.5 * Math.sin(t * 1.65);
+    const swell = 0.5 + 0.5 * Math.sin(t * 0.82 + 0.9);
+    const shimmer = 0.5 + 0.5 * Math.sin(t * 2.9 + 0.4);
     let peak = 0;
     for (let i = 0; i < BAR_COUNT; i++) {
       const a = (i / BAR_COUNT) * TAU;
-      // Graceful dual-helix harmonic waves flowing around the circle on the homepage
-      const wave1 = 0.5 + 0.5 * Math.sin(t * 1.45 + a * 3);
-      const wave2 = 0.5 + 0.5 * Math.sin(-t * 0.95 + a * 5 + 1.2);
-      const breathe = 0.5 + 0.5 * Math.sin(t * 0.85 + a * 2);
-      const target = 0.14 + 0.22 * wave1 * breathe + 0.12 * wave2;
+      const wave1 = 0.5 + 0.5 * Math.sin(t * 1.65 + a * 3);
+      const wave2 = 0.5 + 0.5 * Math.sin(-t * 1.05 + a * 5 + 1.2);
+      const target = 0.14 + (0.2 + 0.24 * pulse) * wave1 + 0.14 * wave2 * swell;
       const prev = this.smooth[i];
-      this.smooth[i] = prev + (target - prev) * 0.14;
+      this.smooth[i] = prev + (target - prev) * 0.16;
       out[i] = this.smooth[i];
       peak = Math.max(peak, out[i]);
     }
     this.peak = peak;
-    this.level += (0.18 - this.level) * 0.08;
+    const synced = 0.24 + 0.48 * pulse * (0.65 + 0.35 * swell) + 0.12 * shimmer;
+    this.level += (synced - this.level) * 0.22;
+    this.melodyLevel += ((0.22 + 0.55 * swell) - this.melodyLevel) * 0.18;
+    this.microPulse += ((0.18 + 0.45 * shimmer) - this.microPulse) * 0.22;
     this.beatPulse *= 0.85;
     this.snarePulse *= 0.85;
     this.highPulse *= 0.85;
-    this.melodyLevel *= 0.9;
-    this.microPulse *= 0.85;
     this.flux *= 0.85;
     this.bassEnv = Math.max(0, this.bassEnv - 0.03);
     return out;

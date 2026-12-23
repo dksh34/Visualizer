@@ -111,26 +111,14 @@ export default function App() {
   }, [mode]);
 
   useEffect(() => {
-    if (!isLive) {
-      setAudioMetrics({
-        level: 0.06,
-        bass: 0,
-        beat: 0,
-        snare: 0,
-        high: 0,
-        melody: 0,
-        micro: 0,
-        flux: 0,
-        beatCount: 0,
-      });
-      return undefined;
-    }
+    const intervalMs = isLive ? 18 : 33;
     const id = setInterval(() => {
       const s = engineRef.current?.stats();
       if (!s) return;
       setAudioMetrics((prev) => {
         if (
           prev.beatCount === s.beatCount &&
+          Math.abs(prev.level - s.level) < 0.004 &&
           Math.abs(prev.beat - s.beat) < 0.004 &&
           Math.abs(prev.snare - s.snare) < 0.004 &&
           Math.abs(prev.melody - s.melody) < 0.004 &&
@@ -150,7 +138,7 @@ export default function App() {
           beatCount: s.beatCount,
         };
       });
-    }, 18);
+    }, intervalMs);
     return () => clearInterval(id);
   }, [isLive]);
 
@@ -422,18 +410,20 @@ export default function App() {
           audioMetrics.snare * 0.42 +
           audioMetrics.high * 0.28
       )
-    : 0.08;
+    : Math.min(0.95, 0.2 + audioMetrics.level * 0.95 + audioMetrics.micro * 0.25);
   const orbScale = isLive
     ? 0.94 +
       audioMetrics.melody * 0.09 +
       audioMetrics.micro * 0.06 +
       audioMetrics.beat * 0.22 +
       audioMetrics.snare * 0.08
-    : 1;
-  const orbGlowPx = isLive ? Math.round(12 + audioMetrics.beat * 34 + audioMetrics.melody * 16 + audioMetrics.high * 12) : 10;
+    : 0.95 + audioMetrics.level * 0.14 + audioMetrics.melody * 0.05;
+  const orbGlowPx = isLive
+    ? Math.round(12 + audioMetrics.beat * 34 + audioMetrics.melody * 16 + audioMetrics.high * 12)
+    : Math.round(14 + audioMetrics.level * 26);
   const orbGlowAlpha = isLive
     ? Math.min(0.95, 0.28 + audioMetrics.beat * 0.55 + audioMetrics.melody * 0.22).toFixed(2)
-    : '0.24';
+    : Math.min(0.85, 0.32 + audioMetrics.level * 0.42).toFixed(2);
 
   return (
     <div className="stage" data-phase={phase}>
@@ -471,16 +461,19 @@ export default function App() {
       ) : (
         <div className="rays-backdrop" aria-hidden="true">
           <ParticleRays
-            color="#38f2ff"
-            particleColor="#ff7ce5"
-            intensity={1.05}
+            color="#4ef6ff"
+            particleColor="#ffe4ff"
+            intensity={1.65}
             angle={0}
-            spread={1.15}
-            length={1.05}
-            particleCount={14000}
-            speed={1}
-            sparkle={1.15}
-            rippleStrength={1.15}
+            spread={1.55}
+            length={1.25}
+            rayCount={18}
+            particleCount={20000}
+            particleSize={1.35}
+            speed={1.35}
+            sparkle={1.85}
+            hoverRadius={0.22}
+            rippleStrength={1.5}
             intro
           />
         </div>
@@ -497,8 +490,8 @@ export default function App() {
           }}
         >
           <SignalOrb
-            state={isLive ? 'speaking' : 'thinking'}
-            level={isLive ? orbLevel : undefined}
+            state="speaking"
+            level={orbLevel}
             size="clamp(210px, 34vmin, 310px)"
             color="#2852f5"
             highlight="#38f2ff"
@@ -509,10 +502,14 @@ export default function App() {
                   audioMetrics.micro * 1.8 +
                   audioMetrics.beat * 3.2 +
                   audioMetrics.high * 1.5
-                : 0.95
+                : 0.9 + audioMetrics.level * 1.35
             }
-            intensity={isLive ? 0.8 + audioMetrics.melody * 0.4 + audioMetrics.beat * 1.1 + audioMetrics.snare * 0.45 : 1.08}
-            sensitivity={isLive ? 1.75 : 1}
+            intensity={
+              isLive
+                ? 0.8 + audioMetrics.melody * 0.4 + audioMetrics.beat * 1.1 + audioMetrics.snare * 0.45
+                : 0.95 + audioMetrics.level * 0.55
+            }
+            sensitivity={isLive ? 1.75 : 1.45}
             followPointer={false}
             ariaLabel="Music-reactive signal orb"
           />
