@@ -1166,6 +1166,23 @@ body {
     bottom: 10px;
   }
 
+  .chrome-corner {
+    top: 10px;
+    right: 10px;
+    gap: 7px;
+  }
+
+  .coin-hud {
+    padding: 6px 9px 6px 7px;
+    font-size: 10px;
+    gap: 6px;
+  }
+
+  .specular-button.btn-pixel--menu {
+    padding: 9px 10px;
+    font-size: 12px;
+  }
+
   .tracklist-slot {
     bottom: 150px;
     left: 10px;

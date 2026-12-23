@@ -184,6 +184,20 @@ async function main() {
     await page.screenshot({ path: `${SHOTS}01-home.png` });
     record('app:loader-to-home', pageErrors.length === 0, pageErrors.slice(0, 2).join(' | '));
 
+    /* ---- corner HUD, play-now button, no edge fade ---- */
+    const extras = await page.evaluate(() => ({
+      coin: !!document.querySelector('.coin-hud .pixel-coin'),
+      coinText: document.querySelector('.coin-hud')?.textContent?.trim(),
+      hamBorder: getComputedStyle(document.querySelector('.btn-pixel--menu')).borderTopWidth,
+      vignette: !!document.querySelector('.vignette'),
+      playNow: !!document.querySelector('.btn-pixel--playnow'),
+    }));
+    record(
+      'app:corner-hud-and-playnow',
+      extras.coin && extras.hamBorder !== '0px' && !extras.vignette && extras.playNow,
+      JSON.stringify(extras)
+    );
+
     /* ---- marketplace ---- */
     await page.click('.btn-pixel--shop');
     await page.waitForSelector('.market-grid', { timeout: 10000 });
@@ -300,6 +314,22 @@ async function main() {
     // 500 − 100 (ferrofluid) − 45 (magenta) = 355
     record('app:wallet-deducted', wallet.includes('355'), wallet);
     await page.click('.panel--market .icon-close');
+
+    /* ---- end-of-song panel carries the shop entry ---- */
+    await page.evaluate(() => {
+      const a = document.querySelector('audio');
+      if (a && Number.isFinite(a.duration) && a.duration > 0) a.currentTime = a.duration - 0.2;
+    });
+    await page.waitForTimeout(900);
+    const endPanel = await page.evaluate(() => ({
+      phase: document.querySelector('.stage')?.getAttribute('data-phase'),
+      buttons: [...document.querySelectorAll('.action-slot .specular-button')].map((b) => b.textContent.trim()),
+    }));
+    record(
+      'app:end-panel-shop',
+      endPanel.phase === 'ENDED' && endPanel.buttons.some((t) => t.includes('OPEN SHOP')),
+      JSON.stringify(endPanel)
+    );
 
     record(
       'app:no-page-errors',
