@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import './SignalOrb.css';
 
 const rates = { idle: 0.065, listening: 0.44, thinking: 0.82, speaking: 0.94 };
+const VARIANTS = { orb: 0, plasma: 1, ring: 2, jelly: 3 };
 
 const FRAGMENT = `#version 300 es
 precision highp float;
@@ -13,6 +14,7 @@ uniform vec3 light;
 uniform vec2 cursor;
 uniform vec4 motion;
 uniform float intensity;
+uniform float variant; // 0 orb · 1 plasma · 2 ring · 3 jelly
 out vec4 color;
 
 float grain(vec2 p) {
@@ -51,6 +53,13 @@ void main() {
   float peak = max(0.0, radius + ripple - 0.96);
   radius += ripple - peak * peak / (peak + 0.08);
 
+  // jelly: the silhouette itself wobbles like gelatin
+  if (variant > 2.5) {
+    float aa = atan(uv.y, uv.x);
+    radius += (0.035 + 0.06 * energy) * sin(4.0 * aa - t * 4.6)
+            + 0.022 * sin(7.0 * aa + t * 6.1);
+  }
+
   vec2 p = uv / radius;
   float phase = (5.1 - small*0.4)*p.x - 3.2*t + 0.34*sin(p.x*2.4 + t*1.6) - cursor.x*0.7;
   float crest = sin(phase);
@@ -58,6 +67,8 @@ void main() {
   p /= vec2(1.0 + wave*0.032, 1.0 - wave*0.059);
   p.y -= wave * (0.03 + 0.019*swell) * crest;
   float d = length(p) - 1.0;
+  // ring: hollow out the middle so only the glowing rim survives
+  if (variant > 1.5 && variant < 2.5) d = max(d, 0.40 - length(p));
   float aa = max(1.0/resolution.x, 0.5*fwidth(d));
   float coverage = 1.0 - smoothstep(-aa, aa, d);
   if (coverage <= 0.0) { color = vec4(0.0); return; }
@@ -100,6 +111,13 @@ void main() {
   col = mix(col, deep, 0.44*(1.0-front));
   float layer = 1.0 - smoothstep(0.0, 0.21, abs(fold + 0.07*vapor));
   col = mix(col, light, layer*(0.035 + 0.20*beam));
+
+  // plasma: hotter contrast, churning highlights
+  if (variant > 0.5 && variant < 1.5) {
+    col = mix(col, light, 0.30 * smoothstep(0.10, 0.72, vapor + drift.x * 0.6 + 0.40));
+    col = mix(col, tint * 1.5, 0.22 * smoothstep(0.05, 0.80, 0.40 - vapor - drift.y * 0.5));
+    col *= 1.10;
+  }
 
   vec3 keyDir = normalize(vec3(-0.50, 0.58, 0.64) + vec3(cursor*0.14, 0.0));
   float key = dot(vec3(p, z), keyDir);
@@ -155,6 +173,7 @@ export default function SignalOrb({
   size = 204,
   color = '#2852f5',
   highlight = '#7ec9ff',
+  variant = 'orb',
   speed = 1,
   intensity = 1,
   sensitivity = 1,
@@ -166,13 +185,13 @@ export default function SignalOrb({
 }) {
   const clickable = Boolean(onClick);
   const canvas = useRef(null);
-  const settings = useRef({ state, level, color, highlight, speed, intensity, sensitivity, followPointer, paused });
+  const settings = useRef({ state, level, color, highlight, variant, speed, intensity, sensitivity, followPointer, paused });
   const update = useRef(() => {});
 
   useEffect(() => {
-    settings.current = { state, level, color, highlight, speed, intensity, sensitivity, followPointer, paused };
+    settings.current = { state, level, color, highlight, variant, speed, intensity, sensitivity, followPointer, paused };
     update.current();
-  }, [state, level, color, highlight, speed, intensity, sensitivity, followPointer, paused]);
+  }, [state, level, color, highlight, variant, speed, intensity, sensitivity, followPointer, paused]);
 
   useEffect(() => {
     const el = canvas.current;
@@ -238,6 +257,7 @@ export default function SignalOrb({
       if (!program) return;
       const opts = settings.current;
       gl.uniform1f(uniforms.intensity, opts.intensity);
+      gl.uniform1f(uniforms.variant, VARIANTS[opts.variant] ?? 0);
       gl.uniform3fv(uniforms.tint, channel(opts.color));
       gl.uniform3fv(uniforms.light, channel(opts.highlight));
       if (visible && !frame) frame = requestAnimationFrame(paint);
@@ -258,7 +278,7 @@ export default function SignalOrb({
       program = createProgram(gl);
       if (!program) return;
       uniforms = {};
-      for (const name of ['time', 'intensity', 'resolution', 'tint', 'light', 'cursor', 'motion'])
+      for (const name of ['time', 'intensity', 'variant', 'resolution', 'tint', 'light', 'cursor', 'motion'])
         uniforms[name] = gl.getUniformLocation(program, name);
       resize();
       el.dataset.ready = '';

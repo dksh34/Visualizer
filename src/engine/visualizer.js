@@ -787,6 +787,141 @@ export class PixelVisualizer {
     this.guideRing(inner + barMax + 2);
   }
 
+  /** Every band is a comet — fading tail, hot head. */
+  drawComet(values) {
+    const { ctx, cx, cy, cdR, gap, barMax } = this;
+    const sat = paletteSat(this.vizPalette);
+    const inner = cdR + gap;
+
+    for (let i = 0; i < BAR_COUNT; i++) {
+      const a = -Math.PI / 2 + (i / BAR_COUNT) * TAU;
+      const v = values[i];
+      const hue = this.hue(i, v);
+      const cos = Math.cos(a);
+      const sin = Math.sin(a);
+      const steps = Math.max(2, Math.round(v * 26));
+
+      for (let s = 0; s < steps; s++) {
+        const t = s / steps;
+        const rr = inner + v * barMax * t;
+        const x = Math.round(cx + cos * rr);
+        const y = Math.round(cy + sin * rr);
+        const bright = 48 + Math.round(t * 38);
+        const alpha = 0.12 + t * t * 0.85;
+        const size = t > 0.9 ? 3 : t > 0.55 ? 2 : 1;
+
+        ctx.fillStyle = `hsla(${hue.toFixed(1)},${sat}%,${bright}%,${alpha.toFixed(2)})`;
+        ctx.fillRect(x - (size >> 1), y - (size >> 1), size, size);
+      }
+
+      // hot head
+      if (v > 0.1) {
+        const hx = Math.round(cx + cos * (inner + v * barMax));
+        const hy = Math.round(cy + sin * (inner + v * barMax));
+        ctx.fillStyle = `hsla(${hue.toFixed(1)},${sat}%,96%,1)`;
+        ctx.fillRect(hx - 1, hy - 1, 3, 3);
+        ctx.fillStyle = `hsla(${hue.toFixed(1)},${sat}%,72%,0.35)`;
+        ctx.fillRect(hx - 2, hy - 2, 5, 5);
+      }
+    }
+
+    this.guideRing(inner + barMax + 3);
+  }
+
+  /** Filled petals opening outward — soft, floral, melodic. */
+  drawPetal(values) {
+    const { ctx, cx, cy, cdR, gap, barMax } = this;
+    const sat = paletteSat(this.vizPalette);
+    const slot = TAU / BAR_COUNT;
+    const inner = cdR + gap * 0.5;
+
+    for (let i = 0; i < BAR_COUNT; i++) {
+      const a = -Math.PI / 2 + (i + 0.5) * slot;
+      const v = values[i];
+      const hue = this.hue(i, v);
+      const len = Math.max(3, v * barMax);
+      const half = slot * 0.42;
+      const tipX = cx + Math.cos(a) * (inner + len);
+      const tipY = cy + Math.sin(a) * (inner + len);
+      const lX = cx + Math.cos(a - half) * inner;
+      const lY = cy + Math.sin(a - half) * inner;
+      const rX = cx + Math.cos(a + half) * inner;
+      const rY = cy + Math.sin(a + half) * inner;
+
+      ctx.beginPath();
+      ctx.moveTo(lX, lY);
+      ctx.quadraticCurveTo(cx + Math.cos(a - half * 0.4) * (inner + len * 0.55), cy + Math.sin(a - half * 0.4) * (inner + len * 0.55), tipX, tipY);
+      ctx.quadraticCurveTo(cx + Math.cos(a + half * 0.4) * (inner + len * 0.55), cy + Math.sin(a + half * 0.4) * (inner + len * 0.55), rX, rY);
+      ctx.closePath();
+      ctx.fillStyle = `hsla(${hue.toFixed(1)},${sat}%,${58 + Math.round(v * 14)}%,0.82)`;
+      ctx.fill();
+      ctx.strokeStyle = `hsla(${hue.toFixed(1)},${sat}%,${76 + Math.round(v * 16)}%,0.95)`;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      if (v > 0.3) {
+        ctx.fillStyle = `hsla(${hue.toFixed(1)},${sat}%,95%,1)`;
+        ctx.fillRect(Math.round(tipX), Math.round(tipY), 1, 1);
+      }
+    }
+
+    this.guideRing(inner + barMax + 3);
+  }
+
+  /** Each band splits into twin dashes that snap apart on the beat. */
+  drawSplit(values) {
+    const { ctx, cx, cy, cdR, gap, barMax } = this;
+    const sat = paletteSat(this.vizPalette);
+    const inner = cdR + gap;
+
+    for (let i = 0; i < BAR_COUNT; i++) {
+      const a = -Math.PI / 2 + (i / BAR_COUNT) * TAU;
+      const v = values[i];
+      const hue = this.hue(i, v);
+      const cos = Math.cos(a);
+      const sin = Math.sin(a);
+      const len = Math.max(4, v * barMax);
+      const dashA = len * 0.42;
+      const dashB = len * 0.3;
+      const gapLen = len * 0.14;
+
+      const segs = [
+        [inner, inner + dashA],
+        [inner + dashA + gapLen, inner + dashA + gapLen + dashB],
+      ];
+
+      for (const [r0, r1] of segs) {
+        const x0 = Math.round(cx + cos * r0);
+        const y0 = Math.round(cy + sin * r0);
+        const x1 = Math.round(cx + cos * r1);
+        const y1 = Math.round(cy + sin * r1);
+
+        ctx.strokeStyle = `hsla(${hue.toFixed(1)},${sat}%,60%,0.22)`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
+
+        ctx.strokeStyle = `hsla(${hue.toFixed(1)},${sat}%,${64 + Math.round(v * 22)}%,0.95)`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
+      }
+
+      if (v > 0.16) {
+        const tx = Math.round(cx + cos * (inner + len));
+        const ty = Math.round(cy + sin * (inner + len));
+        ctx.fillStyle = `hsla(${hue.toFixed(1)},${sat}%,96%,1)`;
+        ctx.fillRect(tx, ty, 1, 1);
+      }
+    }
+
+    this.guideRing(inner + barMax + 3);
+  }
+
   drawCd() {
     const ctx = this.cdCtx || this.ctx;
     const { cx, cy, sprite, w, h } = this;

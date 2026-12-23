@@ -34,7 +34,8 @@ const DEFAULT_SCHEME = {
 
 /**
  * @param {number} size edge length in px
- * @param {object} scheme { rim, hub, clear, data, prism:[3 hex colors] }
+ * @param {object} scheme { rim, hub, clear, data, prism:[3 hex colors],
+ *                          pattern?: 'stripe' | 'rings' | 'check' | 'vortex' }
  * @returns {{data: Uint8ClampedArray, size: number}}
  */
 export function generateCdArt(size = 128, scheme = DEFAULT_SCHEME) {
@@ -96,7 +97,21 @@ export function generateCdArt(size = 128, scheme = DEFAULT_SCHEME) {
       let b = data[2] * base;
 
       const diag = (x * 2 + y * 3) / bandW;
-      const stripe = ((Math.floor(diag) % 6) + 6) % 6;
+      let slot;
+      switch (s.pattern) {
+        case 'rings':
+          slot = Math.floor((d - clearBand) / bandW);
+          break;
+        case 'check':
+          slot = Math.floor(x / bandW) + Math.floor(y / (bandW * 1.35));
+          break;
+        case 'vortex':
+          slot = Math.floor((ang + Math.PI) / (Math.PI / 7)) + Math.floor(d / (bandW * 2.2));
+          break;
+        default:
+          slot = Math.floor(diag);
+      }
+      const stripe = ((slot % 6) + 6) % 6;
       if (stripe === 2 && m > 0.3) [r, g, b] = prism[0];
       else if (stripe === 3 && m > 0.48) [r, g, b] = prism[1];
       else if (stripe === 4 && m > 0.62) [r, g, b] = prism[2];
