@@ -39,6 +39,49 @@ function record(name, ok, detail = '') {
   }
 }
 
+/**
+ * Count pixels of a hue inside a layer's rendered output.
+ * The layers are WebGL, so we screenshot the element and decode the PNG
+ * back inside the page (2D canvas) — composited output, no readback races.
+ */
+async function sampleLayer(page, selector, kind) {
+  const el = page.locator(selector).first();
+  if ((await el.count()) === 0) return -1;
+  const buf = await el.screenshot();
+  const b64 = buf.toString('base64');
+  return page.evaluate(
+    async ({ b64, kind }) => {
+      const img = new Image();
+      await new Promise((res, rej) => {
+        img.onload = res;
+        img.onerror = rej;
+        img.src = `data:image/png;base64,${b64}`;
+      });
+      const cv = document.createElement('canvas');
+      cv.width = img.width;
+      cv.height = img.height;
+      const ctx = cv.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0);
+      const data = ctx.getImageData(0, 0, cv.width, cv.height).data;
+      const step = 8;
+      let hits = 0;
+      for (let y = 0; y < cv.height; y += step) {
+        for (let x = 0; x < cv.width; x += step) {
+          const i = (y * cv.width + x) * 4;
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
+          if (data[i + 3] < 40) continue;
+          if (kind === 'magenta' && r > 120 && b > 100 && g < r - 50 && g < b - 30) hits += 1;
+          if (kind === 'cyan' && g > 100 && b > 100 && r < g - 50) hits += 1;
+        }
+      }
+      return hits;
+    },
+    { b64, kind }
+  );
+}
+
 /* A tiny 120bpm WAV so the loader has something real to mount. */
 function makeWav(path) {
   const sr = 22050;
@@ -208,19 +251,47 @@ async function main() {
     await page.click('.market-tab:has-text("BACKDROPS")');
     await page.click('.market-item:has-text("MAGENTA STORM")');
     await page.waitForSelector('.market-detail__action', { timeout: 10000 });
-    await page.click('.market-detail__action'); // buy (45)
-    await page.click('.market-detail__back');
+    await page.click('.market-detail__action'); // buy 45 → auto-equips
+    await page.click('.panel--market .icon-close');
+    await page.waitForSelector('.market-grid', { state: 'detached', timeout: 10000 });
+    await page.waitForTimeout(700);
+    const compGone = (await page.locator('.custom-backdrop canvas').count()) === 0;
+    const legacy = await page.locator('.waves-backdrop, .topo-backdrop, .rays-backdrop').count();
+    const magentaA = await sampleLayer(page, '.topo-backdrop', 'magenta');
+    const cyanA = await sampleLayer(page, '.topo-backdrop', 'cyan');
+    await page.screenshot({ path: `${SHOTS}07-play-magenta.png` });
+    record(
+      'app:theme-magenta-loads',
+      compGone && legacy >= 1,
+      `componentGone=${compGone} legacy=${legacy} magentaPx=${magentaA} cyanPx=${cyanA}`
+    );
+
+    /* ---- equip an owned theme (back to cyan) ---- */
+    await page.click('.btn-pixel--shop');
+    await page.waitForSelector('.market-grid', { timeout: 10000 });
+    await page.click('.market-tab:has-text("BACKDROPS")');
     await page.click('.market-item:has-text("CYAN GRID")');
-    await page.waitForSelector('.market-detail__action');
+    await page.waitForSelector('.market-detail__action', { timeout: 10000 });
     const equipLabel = ((await page.textContent('.market-detail__action')) || '').trim();
     if (equipLabel.includes('EQUIP')) await page.click('.market-detail__action');
     await page.click('.panel--market .icon-close');
     await page.waitForSelector('.market-grid', { state: 'detached', timeout: 10000 });
-    await page.waitForTimeout(600);
-    const compGone = (await page.locator('.custom-backdrop canvas').count()) === 0;
-    const legacy = await page.locator('.waves-backdrop, .topo-backdrop').count();
-    await page.screenshot({ path: `${SHOTS}07-play-theme.png` });
-    record('app:swap-to-theme', compGone && legacy >= 1, `componentGone=${compGone} legacy=${legacy}`);
+    await page.waitForTimeout(700);
+    const magentaB = await sampleLayer(page, '.topo-backdrop', 'magenta');
+    const cyanB = await sampleLayer(page, '.topo-backdrop', 'cyan');
+    await page.screenshot({ path: `${SHOTS}08-play-cyan.png` });
+
+    // hue differencing isolates the backdrop from constant UI chrome
+    record(
+      'app:theme-magenta-paints',
+      magentaA > magentaB + 50,
+      `magenta state=${magentaA} vs cyan state=${magentaB}`
+    );
+    record(
+      'app:equip-owned-theme',
+      equipLabel.includes('EQUIP') && cyanB > cyanA + 50,
+      `action="${equipLabel}" cyan state=${cyanB} vs magenta state=${cyanA}`
+    );
 
     /* ---- wallet accounting ---- */
     await page.click('.btn-pixel--shop');

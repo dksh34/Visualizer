@@ -34,6 +34,6 @@ i made a viusalizer, i used code components, i learnt js, and somewhat of the js
 
 # THE END
 
-Thats the end bro, no need to scroll.
+Thats the end bro, no need to scroll. Merry Christmas too gng
 
 ## ANNNND MERRY CHRISTMAS 
