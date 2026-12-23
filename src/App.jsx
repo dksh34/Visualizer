@@ -9,6 +9,7 @@ import RatingsMenu from './components/RatingsMenu';
 import SpecularButton from './components/SpecularButton';
 import Topography from './components/Topography';
 import ParticleRays from './components/ParticleRays';
+import SlicedWaves from './components/SlicedWaves';
 import SignalOrb from './components/SignalOrb';
 import TargetCursor from './components/TargetCursor';
 import { PixelVisualizer } from './engine/visualizer';
@@ -459,21 +460,37 @@ export default function App() {
           />
         </div>
       ) : (
-        <div className="rays-backdrop" aria-hidden="true">
-          <ParticleRays
-            color="#38f2ff"
-            particleColor="#ff7ce5"
-            intensity={1.05}
-            angle={0}
-            spread={1.15}
-            length={1.05}
-            particleCount={14000}
-            speed={1}
-            sparkle={1.15}
-            rippleStrength={1.15}
-            intro
-          />
-        </div>
+        <>
+          <div className="waves-backdrop" aria-hidden="true">
+            <SlicedWaves
+              color1="#ffd9a8"
+              color2="#ff5fa2"
+              color3="#5b8cff"
+              ribbons={3}
+              spacing={28}
+              perspective={0.45}
+              blur={0.6}
+              glow={1}
+              position={0.78}
+              mouseInteraction
+            />
+          </div>
+          <div className="rays-backdrop" aria-hidden="true">
+            <ParticleRays
+              color="#38f2ff"
+              particleColor="#ff7ce5"
+              intensity={1.05}
+              angle={0}
+              spread={1.15}
+              length={1.05}
+              particleCount={14000}
+              speed={1}
+              sparkle={1.15}
+              rippleStrength={1.15}
+              intro
+            />
+          </div>
+        </>
       )}
 
       <canvas ref={canvasRef} className="viz-canvas viz-canvas--bars" />

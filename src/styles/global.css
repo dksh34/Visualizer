@@ -49,10 +49,17 @@ body {
 }
 
 .topo-backdrop,
-.rays-backdrop {
+.waves-backdrop {
   position: absolute;
   inset: 0;
   z-index: 0;
+  pointer-events: none;
+}
+
+.rays-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   pointer-events: none;
 }
 
@@ -69,13 +76,13 @@ body {
 }
 
 .viz-canvas--bars {
-  z-index: 1;
+  z-index: 2;
 }
 
 .orb-center {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 3;
   display: grid;
   place-items: center;
   pointer-events: none;
@@ -87,7 +94,7 @@ body {
 }
 
 .viz-canvas--cd {
-  z-index: 3;
+  z-index: 4;
 }
 
 .scanlines {
@@ -258,6 +265,7 @@ body {
 .specular-button__light,
 .topography-canvas,
 .particle-rays,
+.sliced-waves-canvas,
 .signal-orb__surface {
   image-rendering: auto;
 }
