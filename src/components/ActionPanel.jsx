@@ -1,19 +1,20 @@
 import TiltedCard from './TiltedCard';
 import SpecularButton from './SpecularButton';
+import PixelCoin from './PixelCoin';
 
 const SUNSET =
   'https://images.unsplash.com/photo-1778849097774-0ab2a873a858?w=900&q=80&auto=format&fit=crop';
 
-export default function ActionPanel({ onHome, onSelectNew, onRate, hasRated }) {
+export default function ActionPanel({ onHome, onSelectNew, onRate, onShop, hasRated }) {
   return (
     <div className="action-slot">
       <TiltedCard
         imageSrc={SUNSET}
         altText=""
         containerWidth="min(260px, 34vw)"
-        containerHeight="202px"
+        containerHeight="248px"
         imageWidth="min(260px, 34vw)"
-        imageHeight="202px"
+        imageHeight="248px"
         rotateAmplitude={9}
         glare={0.55}
         shadow={0.6}
@@ -64,6 +65,21 @@ export default function ActionPanel({ onHome, onSelectNew, onRate, hasRated }) {
               onClick={onSelectNew}
             >
               ♫ SELECT NEW SONG
+            </SpecularButton>
+            <SpecularButton
+              size="sm"
+              radius={0}
+              className="btn-pixel btn-pixel--full btn-pixel--shop-end cursor-target"
+              data-cursor-label="SHOP"
+              textColor="#06131a"
+              lineColor="#ffffff"
+              baseColor="#2b1030"
+              tint="#ff3df2"
+              tintOpacity={0.9}
+              intensity={1.15}
+              onClick={onShop}
+            >
+              <PixelCoin size={12} /> OPEN SHOP
             </SpecularButton>
           </div>
         </div>

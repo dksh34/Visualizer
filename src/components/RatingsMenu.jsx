@@ -20,8 +20,12 @@ export default function RatingsMenu({ open, ratings, onToggle, onClose, onClear 
           className="btn-pixel btn-pixel--menu cursor-target"
           data-cursor-label={open ? 'CLOSE' : 'RATINGS'}
           textColor="#eaffff"
-          lineColor="#38f2ff"
-          baseColor="#10222b"
+          lineColor="#7df3ff"
+          baseColor="#0f3d4a"
+          tint="#0e3140"
+          tintOpacity={0.96}
+          intensity={1.25}
+          idleIntensity={0.65}
           onClick={onToggle}
           aria-label="Toggle ratings menu"
         >

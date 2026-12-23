@@ -136,16 +136,6 @@ body {
   );
 }
 
-.vignette {
-  position: absolute;
-  inset: 0;
-  z-index: 60;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 42%, rgba(0, 0, 0, 0.62) 100%),
-    linear-gradient(to right, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0) 12%, rgba(0, 0, 0, 0) 88%, rgba(0, 0, 0, 0.35));
-}
-
 .flash {
   position: absolute;
   inset: 0;
@@ -743,19 +733,103 @@ body {
 
 /* -------------------------------------------------- hamburger & drawer */
 
-.hamburger-slot {
+/* top-right corner: coin balance + ratings menu together */
+.chrome-corner {
   position: absolute;
   top: 16px;
   right: 16px;
   z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.hamburger-slot {
+  position: static;
 }
 
 .specular-button.btn-pixel--menu {
-  padding: 10px 12px;
-  font-size: 11px;
+  padding: 11px 13px;
+  font-size: 14px;
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  background: rgba(9, 24, 30, 0.9);
+  border: 2px solid rgba(125, 243, 255, 0.85);
+  color: #eaffff;
+  text-shadow: 0 0 8px rgba(56, 242, 255, 0.9);
+  box-shadow: 0 0 12px rgba(56, 242, 255, 0.35), 3px 3px 0 rgba(0, 0, 0, 0.55);
+}
+
+/* ------------------------------------------------------- coin balance */
+
+.pixel-coin {
+  display: inline-block;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+}
+
+.pixel-coin--bob {
+  animation: coin-bob 1.5s steps(4, end) infinite;
+}
+
+@keyframes coin-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.coin-hud {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  padding: 8px 12px 8px 9px;
+  border: 2px solid #ffd84d;
+  border-radius: 0;
+  background: rgba(20, 14, 2, 0.92);
+  box-shadow: 0 0 14px rgba(255, 216, 77, 0.35), 4px 4px 0 rgba(0, 0, 0, 0.55);
+  color: #ffe36b;
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 1px;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.coin-hud:hover {
+  background: #2c1f04;
+  box-shadow: 0 0 20px rgba(255, 216, 77, 0.6), 4px 4px 0 rgba(0, 0, 0, 0.55);
+}
+
+.coin-hud:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+.coin-hud__count {
+  display: inline-block;
+  min-width: 3ch;
+  text-align: right;
+  text-shadow: 0 0 8px rgba(255, 216, 77, 0.55);
+  animation: coin-pop 0.35s steps(3, end);
+}
+
+@keyframes coin-pop {
+  0% {
+    transform: scale(1.45);
+    color: #ffffff;
+  }
+  100% {
+    transform: scale(1);
+    color: #ffe36b;
+  }
 }
 
 .menu-badge {

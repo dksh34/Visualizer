@@ -6,6 +6,7 @@ import MediaBar from './components/MediaBar';
 import ActionPanel from './components/ActionPanel';
 import RatingModal from './components/RatingModal';
 import RatingsMenu from './components/RatingsMenu';
+import PixelCoin from './components/PixelCoin';
 import SongPickerModal from './components/SongPickerModal';
 import MarketModal from './components/MarketModal';
 import SpecularButton from './components/SpecularButton';
@@ -382,6 +383,8 @@ export default function App() {
       putTrack(c.id, c.name, audioFiles[i]);
     });
     setTracks((prev) => [...prev, ...created]);
+    // the song you just added becomes the active selection
+    setPendingSelectId(created[0].id);
   }, []);
 
   const removeTrack = useCallback((id) => {
@@ -744,13 +747,28 @@ export default function App() {
           </header>
         )}
 
-        <RatingsMenu
-          open={menuOpen}
-          ratings={ratings}
-          onToggle={() => setMenuOpen((v) => !v)}
-          onClose={() => setMenuOpen(false)}
-          onClear={() => setRatings([])}
-        />
+        <div className="chrome-corner">
+          <button
+            type="button"
+            className="coin-hud cursor-target"
+            data-cursor-label="SHOP"
+            onClick={() => setMarketOpen(true)}
+            aria-label={`${wallet.credits} credits — open marketplace`}
+          >
+            <PixelCoin size={20} bob />
+            <span className="coin-hud__count" key={wallet.credits}>
+              {wallet.credits}
+            </span>
+          </button>
+
+          <RatingsMenu
+            open={menuOpen}
+            ratings={ratings}
+            onToggle={() => setMenuOpen((v) => !v)}
+            onClose={() => setMenuOpen(false)}
+            onClear={() => setRatings([])}
+          />
+        </div>
 
         {phase === PHASE.IDLE && (
           <LoaderScreen
@@ -800,27 +818,46 @@ export default function App() {
               intensity={1.15}
               onClick={() => setMarketOpen(true)}
             >
-              ✦ {wallet.credits} SHOP
+              <PixelCoin size={13} /> {wallet.credits} SHOP
             </SpecularButton>
           )}
 
           {phase === PHASE.HOME && (
-            <SpecularButton
-              size="md"
-              radius={0}
-              className="btn-pixel btn-pixel--start cursor-target"
-              data-cursor-label="PLAY DISC"
-              textColor="#06131a"
-              lineColor="#ffffff"
-              baseColor="#0b2b31"
-              tint="#38f2ff"
-              tintOpacity={0.92}
-              intensity={1.25}
-              disabled={tracks.length === 0}
-              onClick={startDisc}
-            >
-              ▶ START DISC
-            </SpecularButton>
+            <>
+              <SpecularButton
+                size="md"
+                radius={0}
+                className="btn-pixel btn-pixel--start btn-pixel--playnow cursor-target"
+                data-cursor-label="PLAY NOW"
+                textColor="#06131a"
+                lineColor="#ffffff"
+                baseColor="#1d2b10"
+                tint="#c6ff5e"
+                tintOpacity={0.92}
+                intensity={1.25}
+                disabled={tracks.length === 0}
+                onClick={startDisc}
+              >
+                ▶ PLAY NOW
+              </SpecularButton>
+
+              <SpecularButton
+                size="md"
+                radius={0}
+                className="btn-pixel btn-pixel--start cursor-target"
+                data-cursor-label="PLAY DISC"
+                textColor="#06131a"
+                lineColor="#ffffff"
+                baseColor="#0b2b31"
+                tint="#38f2ff"
+                tintOpacity={0.92}
+                intensity={1.25}
+                disabled={tracks.length === 0}
+                onClick={startDisc}
+              >
+                ▶ START DISC
+              </SpecularButton>
+            </>
           )}
 
           {MEDIA_PHASES.has(phase) && (
@@ -844,6 +881,7 @@ export default function App() {
               onHome={() => goHome(false)}
               onSelectNew={() => setPickerOpen(true)}
               onRate={() => setRatingOpen(true)}
+              onShop={() => setMarketOpen(true)}
               hasRated={hasRatedRun}
             />
           )}
@@ -882,7 +920,6 @@ export default function App() {
         )}
       </div>
 
-      <div className="vignette" aria-hidden="true" />
       <div className="flash" ref={flashRef} aria-hidden="true" />
 
       <input

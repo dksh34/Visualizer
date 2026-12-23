@@ -98,6 +98,22 @@ export default function SongPickerModal({ tracks, selected, onSelect, onAddFiles
                 size="sm"
                 radius={0}
                 className="btn-pixel btn-pixel--full cursor-target"
+                data-cursor-label="PLAY"
+                textColor="#06131a"
+                lineColor="#ffffff"
+                baseColor="#1d2b10"
+                tint="#c6ff5e"
+                tintOpacity={0.92}
+                intensity={1.2}
+                disabled={tracks.length === 0}
+                onClick={() => onSelect?.(selected)}
+              >
+                ▶ PLAY SELECTED
+              </SpecularButton>
+              <SpecularButton
+                size="sm"
+                radius={0}
+                className="btn-pixel btn-pixel--full cursor-target"
                 data-cursor-label="ADD"
                 textColor="#06131a"
                 lineColor="#ffffff"
