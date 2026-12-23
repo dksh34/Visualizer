@@ -1,0 +1,257 @@
+#!/usr/bin/env node
+/**
+ * End-to-end app check (npm run test:app).
+ *
+ * Drives the REAL app through: loader → mount → home → marketplace →
+ * buy/equip a live component backdrop → play a track, asserting no JS
+ * errors at every step and that equipped cosmetics actually mount.
+ * Saves screenshots to screenshots/ for visual review.
+ */
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { mkdirSync, writeFileSync } from 'node:fs';
+
+const PORT = Number(process.env.APP_PORT || 5200);
+const BASE = `http://localhost:${PORT}`;
+const SHOTS = fileURLToPath(new URL('../screenshots/', import.meta.url));
+
+const LAUNCH_ARGS = [
+  '--use-gl=angle',
+  '--use-angle=gl',
+  '--enable-unsafe-swiftshader',
+  '--ignore-gpu-blocklist',
+  '--enable-webgl',
+  '--disable-dev-shm-usage',
+  '--autoplay-policy=no-user-gesture-required',
+];
+
+const failures = [];
+let passed = 0;
+function record(name, ok, detail = '') {
+  if (ok) {
+    passed += 1;
+    console.log(`  ✓ ${name}${detail ? ` — ${detail}` : ''}`);
+  } else {
+    failures.push(`${name}: ${detail}`);
+    console.log(`  ✗ ${name} — ${detail}`);
+  }
+}
+
+/* A tiny 120bpm WAV so the loader has something real to mount. */
+function makeWav(path) {
+  const sr = 22050;
+  const seconds = 4;
+  const n = sr * seconds;
+  const data = Buffer.alloc(n * 2);
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    const beat = (t * 2) % 1; // 120 bpm
+    const kick = Math.exp(-beat * 14) * Math.sin(2 * Math.PI * 55 * t);
+    const tone = 0.22 * Math.sin(2 * Math.PI * 220 * t) * (0.6 + 0.4 * Math.sin(t * 1.5));
+    const hat = beat < 0.03 ? (Math.random() * 2 - 1) * 0.25 : 0;
+    const s = Math.max(-1, Math.min(1, kick * 0.7 + tone + hat));
+    data.writeInt16LE(Math.round(s * 32000), i * 2);
+  }
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + data.length, 4);
+  header.write('WAVE', 8);
+  header.write('fmt ', 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(sr, 24);
+  header.writeUInt32LE(sr * 2, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(data.length, 40);
+  writeFileSync(path, Buffer.concat([header, data]));
+}
+
+function startServer() {
+  const bin = fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url));
+  const child = spawn(process.execPath, [bin, '--port', String(PORT), '--strictPort'], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  child.stdout.on('data', () => {});
+  child.stderr.on('data', (d) => process.stderr.write(`[vite] ${d}`));
+  return child;
+}
+
+async function waitForServer(url, timeoutMs = 60000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) return;
+    } catch {
+      /* not up */
+    }
+    await sleep(300);
+  }
+  throw new Error(`dev server never came up: ${url}`);
+}
+
+async function main() {
+  mkdirSync(SHOTS, { recursive: true });
+  const wav = fileURLToPath(new URL('./_test-tone.wav', import.meta.url));
+  makeWav(wav);
+
+  const server = startServer();
+  let browser;
+  const pageErrors = [];
+  const consoleErrors = [];
+
+  try {
+    await waitForServer(`${BASE}/`);
+    browser = await chromium.launch({ headless: true, args: LAUNCH_ARGS });
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+
+    // seed a rich wallet so the buy flow can run
+    await context.addInitScript(() => {
+      try {
+        localStorage.setItem(
+          'the-visualizer:wallet:v1',
+          JSON.stringify({ credits: 500, songsPlayed: 5 })
+        );
+      } catch {
+        /* ignore */
+      }
+    });
+
+    const page = await context.newPage();
+    page.on('pageerror', (e) => pageErrors.push(String(e && e.message ? e.message : e)));
+    page.on('console', (m) => {
+      if (m.type() === 'error') consoleErrors.push(m.text());
+    });
+
+    /* ---- (loader only appears on a truly empty library) → home ---- */
+    await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded', timeout: 40000 });
+    if (await page.locator('.loader-layer').count()) {
+      await page.waitForSelector('.loader-layer', { timeout: 20000 });
+      await page.setInputFiles('input[type="file"][accept*="audio"]', wav);
+      await page.waitForTimeout(400);
+      await page.click('text=MOUNT DISCS');
+    }
+    await page.waitForSelector('text=START DISC', { timeout: 15000 });
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: `${SHOTS}01-home.png` });
+    record('app:loader-to-home', pageErrors.length === 0, pageErrors.slice(0, 2).join(' | '));
+
+    /* ---- marketplace ---- */
+    await page.click('.btn-pixel--shop');
+    await page.waitForSelector('.market-grid', { timeout: 10000 });
+    await page.waitForTimeout(300);
+
+    const counts = {};
+    for (const label of ['CD ART', 'BLOBS', 'VISUALIZERS', 'BACKDROPS']) {
+      await page.click(`.market-tab:has-text("${label}")`);
+      await page.waitForTimeout(250);
+      counts[label] = await page.locator('.market-item').count();
+      await page.screenshot({ path: `${SHOTS}02-shop-${label.replace(/\s+/g, '-').toLowerCase()}.png` });
+    }
+    record(
+      'app:shop-tabs',
+      Object.values(counts).every((n) => n >= 10),
+      JSON.stringify(counts)
+    );
+
+    /* ---- detail pages ---- */
+    await page.click('.market-tab:has-text("CD ART")');
+    await page.click('.market-item:has-text("NEON TOKYO")');
+    await page.waitForSelector('.market-detail', { timeout: 10000 });
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${SHOTS}03-detail-cd.png` });
+    const cdDesc = ((await page.textContent('.market-detail__desc')) || '').trim();
+    record('app:detail-cd', cdDesc.length > 15, `${cdDesc.length}ch`);
+
+    await page.click('.market-detail__back');
+    await page.click('.market-tab:has-text("BACKDROPS")');
+    await page.click('.market-item:has-text("DOT FIELD")');
+    await page.waitForSelector('.market-detail', { timeout: 10000 });
+    await page.waitForTimeout(900);
+    const liveCanvas = await page.locator('.market-hero--live canvas').count();
+    await page.screenshot({ path: `${SHOTS}04-detail-bg-live.png` });
+    record('app:detail-live-backdrop', liveCanvas >= 1, `${liveCanvas} canvas`);
+    await page.click('.market-detail__back');
+
+    /* ---- buy + equip a live component backdrop ---- */
+    await page.click('.market-item:has-text("FERROFLUID")');
+    await page.waitForSelector('.market-detail__action', { timeout: 10000 });
+    const buyLabel = ((await page.textContent('.market-detail__action')) || '').trim();
+    await page.click('.market-detail__action');
+    await page.waitForTimeout(250);
+    await page.click('.panel--market .icon-close');
+    await page.waitForSelector('.market-grid', { state: 'detached', timeout: 10000 });
+    await page.waitForTimeout(800);
+    const backdropCanvas = await page.locator('.custom-backdrop canvas').count();
+    await page.screenshot({ path: `${SHOTS}05-home-ferrofluid.png` });
+    record(
+      'app:equip-component-backdrop',
+      buyLabel.includes('BUY') && backdropCanvas >= 1,
+      `action=${buyLabel} canvases=${backdropCanvas}`
+    );
+
+    /* ---- play with the live backdrop ---- */
+    await page.click('text=START DISC');
+    await page.waitForTimeout(2500);
+    const playingCanvas = await page.locator('.custom-backdrop canvas').count();
+    await page.screenshot({ path: `${SHOTS}06-play-ferrofluid.png` });
+    record('app:play-with-backdrop', playingCanvas >= 1 && pageErrors.length === 0, `canvases=${playingCanvas}`);
+
+    /* ---- swap to a themed legacy backdrop ---- */
+    await page.click('.btn-pixel--shop');
+    await page.waitForSelector('.market-grid', { timeout: 10000 });
+    await page.click('.market-tab:has-text("BACKDROPS")');
+    await page.click('.market-item:has-text("MAGENTA STORM")');
+    await page.waitForSelector('.market-detail__action', { timeout: 10000 });
+    await page.click('.market-detail__action'); // buy (45)
+    await page.click('.market-detail__back');
+    await page.click('.market-item:has-text("CYAN GRID")');
+    await page.waitForSelector('.market-detail__action');
+    const equipLabel = ((await page.textContent('.market-detail__action')) || '').trim();
+    if (equipLabel.includes('EQUIP')) await page.click('.market-detail__action');
+    await page.click('.panel--market .icon-close');
+    await page.waitForSelector('.market-grid', { state: 'detached', timeout: 10000 });
+    await page.waitForTimeout(600);
+    const compGone = (await page.locator('.custom-backdrop canvas').count()) === 0;
+    const legacy = await page.locator('.waves-backdrop, .topo-backdrop').count();
+    await page.screenshot({ path: `${SHOTS}07-play-theme.png` });
+    record('app:swap-to-theme', compGone && legacy >= 1, `componentGone=${compGone} legacy=${legacy}`);
+
+    /* ---- wallet accounting ---- */
+    await page.click('.btn-pixel--shop');
+    await page.waitForSelector('.market-wallet', { timeout: 10000 });
+    const wallet = ((await page.textContent('.market-wallet')) || '').trim();
+    // 500 − 100 (ferrofluid) − 45 (magenta) = 355
+    record('app:wallet-deducted', wallet.includes('355'), wallet);
+    await page.click('.panel--market .icon-close');
+
+    record(
+      'app:no-page-errors',
+      pageErrors.length === 0,
+      pageErrors.slice(0, 3).join(' | ')
+    );
+    if (consoleErrors.length) {
+      console.log(`  ℹ console errors (non-fatal): ${consoleErrors.slice(0, 3).join(' | ')}`);
+    }
+  } finally {
+    if (browser) await browser.close().catch(() => {});
+    server.kill('SIGTERM');
+  }
+
+  console.log(`\n${passed} passed, ${failures.length} failed`);
+  if (failures.length) {
+    console.log('\nFailures:');
+    for (const f of failures) console.log(`  • ${f}`);
+    process.exit(1);
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

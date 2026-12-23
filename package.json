@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test:backdrops": "node scripts/run-tests.mjs",
+    "test:app": "node scripts/run-app-check.mjs",
     "gen:cd": "node scripts/gen-cd.mjs"
   },
   "dependencies": {

@@ -13,12 +13,13 @@ import Topography from './components/Topography';
 import ParticleRays from './components/ParticleRays';
 import SlicedWaves from './components/SlicedWaves';
 import SignalOrb from './components/SignalOrb';
+import ReactiveBackdrop from './components/backdrops/ReactiveBackdrop';
 import TargetCursor from './components/TargetCursor';
 import { PixelVisualizer } from './engine/visualizer';
 import { cdArtCanvas } from './engine/cdArt';
 import { initAudio, getAnalyser, resumeAudio } from './audio/audioEngine';
 import { loadImage, stripWhiteBackground } from './utils/image';
-import { DEFAULT_EQUIPPED, MIN_PLAY_SECONDS, REWARD_PER_SONG, itemById } from './market/catalog';
+import { DEFAULT_BG_THEME, DEFAULT_EQUIPPED, MIN_PLAY_SECONDS, REWARD_PER_SONG, itemById } from './market/catalog';
 import {
   allTracks,
   deleteTrack,
@@ -333,6 +334,34 @@ export default function App() {
     else playAccRef.current = 0;
   }, [awardPlay]);
 
+  /* ---------------------------------------------------------- marketplace */
+
+  const equippedBg = itemById(cosmetics.equipped.bg);
+  const equippedBlob = itemById(cosmetics.equipped.blob);
+  const bgTheme = equippedBg?.theme || DEFAULT_BG_THEME;
+  const showComponentBackdrop = Boolean(equippedBg?.component);
+
+  const handleBuy = (item) => {
+    if (cosmetics.owned.includes(item.id)) return;
+    if (wallet.credits < item.cost) {
+      showToast('NOT ENOUGH ✦ — PLAY MORE SONGS');
+      return;
+    }
+    setWallet((w) => ({ ...w, credits: Math.max(0, w.credits - item.cost) }));
+    setCosmetics((c) => ({
+      ...c,
+      owned: c.owned.includes(item.id) ? c.owned : [...c.owned, item.id],
+      equipped: { ...c.equipped, [item.type]: item.id },
+    }));
+    showToast(`UNLOCKED ${item.name}`);
+  };
+
+  const handleEquip = (item) => {
+    if (!cosmetics.owned.includes(item.id)) return;
+    setCosmetics((c) => ({ ...c, equipped: { ...c.equipped, [item.type]: item.id } }));
+    showToast(`${item.name} EQUIPPED`);
+  };
+
   /* -------------------------------------------------------------- actions */
 
   const addFiles = useCallback((fileList) => {
@@ -347,7 +376,11 @@ export default function App() {
       url: URL.createObjectURL(f),
       locked: false,
     }));
-    created.forEach((c) => urlsRef.current.push(c.url));
+    created.forEach((c, i) => {
+      urlsRef.current.push(c.url);
+      // bank the actual file so the song survives reloads
+      putTrack(c.id, c.name, audioFiles[i]);
+    });
     setTracks((prev) => [...prev, ...created]);
   }, []);
 
@@ -360,6 +393,7 @@ export default function App() {
         URL.revokeObjectURL(removed.url);
         urlsRef.current = urlsRef.current.filter((u) => u !== removed.url);
       }
+      deleteTrack(id);
       const next = prev.filter((t) => t.id !== id);
       setSelected((cur) => {
         if (cur === idx) return 0;
@@ -606,10 +640,14 @@ export default function App() {
         cursorColorOnTarget="#ff3df2"
       />
 
-      {showTopography ? (
+      {showComponentBackdrop ? (
+        <div className="custom-backdrop" aria-hidden="true">
+          <ReactiveBackdrop item={equippedBg} metrics={audioMetrics} isLive={isLive} />
+        </div>
+      ) : showTopography ? (
         <div className="topo-backdrop" aria-hidden="true">
           <Topography
-            color="#38f2ff"
+            color={bgTheme.topo}
             lineCount={22}
             lineWidth={topoLineWidth}
             elevation={topoElevation}
@@ -633,9 +671,9 @@ export default function App() {
         <>
           <div className="waves-backdrop" aria-hidden="true">
             <SlicedWaves
-              color1="#ffd9a8"
-              color2="#ff5fa2"
-              color3="#5b8cff"
+              color1={bgTheme.wave1}
+              color2={bgTheme.wave2}
+              color3={bgTheme.wave3}
               ribbons={3}
               spacing={28}
               perspective={0.45}
@@ -650,8 +688,8 @@ export default function App() {
           </div>
           <div className="rays-backdrop" aria-hidden="true">
             <ParticleRays
-              color="#38f2ff"
-              particleColor="#ff7ce5"
+              color={bgTheme.ray}
+              particleColor={bgTheme.particle}
               intensity={0.9 + energy * 0.35}
               angle={0}
               spread={1.15}
@@ -680,8 +718,9 @@ export default function App() {
             state="speaking"
             level={orbLevel}
             size="clamp(210px, 34vmin, 310px)"
-            color="#2852f5"
-            highlight="#38f2ff"
+            color={equippedBlob?.color || '#2852f5'}
+            highlight={equippedBlob?.highlight || '#38f2ff'}
+            variant={equippedBlob?.blobStyle || 'orb'}
             speed={orbSpeed}
             intensity={
               isLive
@@ -747,6 +786,24 @@ export default function App() {
         )}
 
         <div className="bottom-dock">
+          {phase !== PHASE.IDLE && (
+            <SpecularButton
+              size="sm"
+              radius={0}
+              className="btn-pixel btn-pixel--shop cursor-target"
+              data-cursor-label="SHOP"
+              textColor="#06131a"
+              lineColor="#ffffff"
+              baseColor="#2b1030"
+              tint="#ff3df2"
+              tintOpacity={0.9}
+              intensity={1.15}
+              onClick={() => setMarketOpen(true)}
+            >
+              ✦ {wallet.credits} SHOP
+            </SpecularButton>
+          )}
+
           {phase === PHASE.HOME && (
             <SpecularButton
               size="md"
@@ -808,6 +865,19 @@ export default function App() {
             onAddFiles={() => audioInputRef.current?.click()}
             onRemove={removeTrack}
             onClose={() => setPickerOpen(false)}
+          />
+        )}
+
+        {marketOpen && (
+          <MarketModal
+            wallet={wallet}
+            owned={cosmetics.owned}
+            equipped={cosmetics.equipped}
+            onBuy={handleBuy}
+            onEquip={handleEquip}
+            onClose={() => setMarketOpen(false)}
+            metrics={audioMetrics}
+            isLive={isLive}
           />
         )}
       </div>
