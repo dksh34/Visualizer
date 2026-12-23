@@ -1,4 +1,5 @@
 import { generateCdPixels } from './cdPixels.js';
+import { hueFor, paletteSat } from './palettes.js';
 
 export const PIXEL_SCALE = 3;
 export const BAR_COUNT = 64;
@@ -60,6 +61,8 @@ export class PixelVisualizer {
     this.lastRing = -1000;
     this.cdSource = null;
     this.cdNative = null;
+    this.vizStyle = 'classic';
+    this.vizPalette = 'rainbow';
     this.sprite = document.createElement('canvas');
     this.w = 1;
     this.h = 1;
@@ -552,15 +555,51 @@ export class PixelVisualizer {
     this.drawCd();
   }
 
+  /** Marketplace "visualiser" selection: drawing style + colour palette. */
+  setVisualStyle(style = 'classic', palette = 'rainbow') {
+    this.vizStyle = style || 'classic';
+    this.vizPalette = palette || 'rainbow';
+  }
+
+  hue(i, v) {
+    return hueFor(this.vizPalette, i, BAR_COUNT, v, this.colorPhase);
+  }
+
+  guideRing(radius) {
+    const { ctx, cx, cy } = this;
+    ctx.strokeStyle = `hsla(${this.colorPhase.toFixed(1)},80%,60%,0.05)`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, TAU);
+    ctx.stroke();
+  }
+
   drawBars(values) {
+    switch (this.vizStyle) {
+      case 'spike':
+        return this.drawSpikes(values);
+      case 'dots':
+        return this.drawDots(values);
+      case 'wave':
+        return this.drawWave(values);
+      case 'blocks':
+        return this.drawBlocks(values);
+      default:
+        return this.drawClassic(values);
+    }
+  }
+
+  /** The original segmented rainbow ring. */
+  drawClassic(values) {
     const { ctx, cx, cy, cdR, gap, barMax } = this;
     const nSeg = Math.max(3, Math.floor(barMax / STEP));
+    const sat = paletteSat(this.vizPalette);
 
     for (let i = 0; i < BAR_COUNT; i++) {
       const a = -Math.PI / 2 + (i / BAR_COUNT) * TAU;
       const v = values[i];
       const segs = Math.max(1, Math.round(v * nSeg));
-      const hue = (this.colorPhase + i * (360 / BAR_COUNT) * 1.7) % 360;
+      const hue = this.hue(i, v);
       const cos = Math.cos(a);
       const sin = Math.sin(a);
 
@@ -573,14 +612,14 @@ export class PixelVisualizer {
         const alpha = isTip ? 1 : 0.5 + (s / Math.max(1, segs)) * 0.45;
 
         // soft glow halo
-        ctx.fillStyle = `hsla(${hue.toFixed(1)},100%,60%,0.20)`;
+        ctx.fillStyle = `hsla(${hue.toFixed(1)},${sat}%,60%,0.20)`;
         ctx.fillRect(x - 1, y - 1, BLOCK + 1, BLOCK + 1);
 
-        ctx.fillStyle = `hsla(${hue.toFixed(1)},100%,${bright}%,${alpha.toFixed(2)})`;
+        ctx.fillStyle = `hsla(${hue.toFixed(1)},${sat}%,${bright}%,${alpha.toFixed(2)})`;
         ctx.fillRect(x, y, BLOCK, BLOCK);
 
         if (isTip && v > 0.18) {
-          ctx.fillStyle = `hsla(${hue.toFixed(1)},100%,96%,1)`;
+          ctx.fillStyle = `hsla(${hue.toFixed(1)},${sat}%,96%,1)`;
           ctx.fillRect(x, y, 1, 1);
         }
       }
@@ -589,17 +628,157 @@ export class PixelVisualizer {
       if (v > 0.02) {
         const bx = Math.round(cx + cos * (cdR + 1));
         const by = Math.round(cy + sin * (cdR + 1));
-        ctx.fillStyle = `hsla(${hue.toFixed(1)},100%,70%,0.35)`;
+        ctx.fillStyle = `hsla(${hue.toFixed(1)},${sat}%,70%,0.35)`;
         ctx.fillRect(bx, by, 1, 1);
       }
     }
 
-    // faint outer guide ring
-    ctx.strokeStyle = `hsla(${this.colorPhase.toFixed(1)},80%,60%,0.05)`;
-    ctx.lineWidth = 1;
+    this.guideRing(cdR + gap + nSeg * STEP + 2);
+  }
+
+  /** Continuous radial needles — thin, sharp, great for fast tracks. */
+  drawSpikes(values) {
+    const { ctx, cx, cy, cdR, gap, barMax } = this;
+    const sat = paletteSat(this.vizPalette);
+    const inner = cdR + 1;
+
+    for (let i = 0; i < BAR_COUNT; i++) {
+      const a = -Math.PI / 2 + (i / BAR_COUNT) * TAU;
+      const v = values[i];
+      const hue = this.hue(i, v);
+      const cos = Math.cos(a);
+      const sin = Math.sin(a);
+      const x0 = cx + cos * inner;
+      const y0 = cy + sin * inner;
+      const x1 = cx + cos * (cdR + gap + v * barMax);
+      const y1 = cy + sin * (cdR + gap + v * barMax);
+
+      ctx.strokeStyle = `hsla(${hue.toFixed(1)},${sat}%,58%,0.22)`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
+
+      ctx.strokeStyle = `hsla(${hue.toFixed(1)},${sat}%,${62 + Math.round(v * 24)}%,0.95)`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
+
+      if (v > 0.14) {
+        ctx.fillStyle = `hsla(${hue.toFixed(1)},${sat}%,96%,1)`;
+        ctx.fillRect(Math.round(x1), Math.round(y1), 1, 1);
+      }
+    }
+
+    this.guideRing(cdR + gap + barMax + 2);
+  }
+
+  /** Chunky orbiting dots with a trailing ghost — soft & floaty. */
+  drawDots(values) {
+    const { ctx, cx, cy, cdR, gap, barMax } = this;
+    const sat = paletteSat(this.vizPalette);
+
+    for (let i = 0; i < BAR_COUNT; i++) {
+      const a = -Math.PI / 2 + (i / BAR_COUNT) * TAU;
+      const v = values[i];
+      const hue = this.hue(i, v);
+      const cos = Math.cos(a);
+      const sin = Math.sin(a);
+      const rr = cdR + gap + v * barMax;
+      const x = Math.round(cx + cos * rr);
+      const y = Math.round(cy + sin * rr);
+
+      // trailing ghost dot closer to the disc
+      const tr = cdR + gap + v * barMax * 0.55;
+      ctx.fillStyle = `hsla(${hue.toFixed(1)},${sat}%,62%,0.3)`;
+      ctx.fillRect(Math.round(cx + cos * tr) - 1, Math.round(cy + sin * tr) - 1, 3, 3);
+
+      ctx.fillStyle = `hsla(${hue.toFixed(1)},${sat}%,68%,0.92)`;
+      ctx.fillRect(x - 1, y - 1, 3, 3);
+
+      if (v > 0.2) {
+        ctx.fillStyle = `hsla(${hue.toFixed(1)},${sat}%,96%,1)`;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+
+    this.guideRing(cdR + gap + barMax + 3);
+  }
+
+  /** One smooth closed ribbon through every bar tip — liquid & melodic. */
+  drawWave(values) {
+    const { ctx, cx, cy, cdR, gap, barMax } = this;
+    const sat = paletteSat(this.vizPalette);
+    const pts = [];
+
+    for (let i = 0; i < BAR_COUNT; i++) {
+      const a = -Math.PI / 2 + (i / BAR_COUNT) * TAU;
+      const rr = cdR + gap + values[i] * barMax;
+      pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]);
+    }
+
+    // soft fill so the ribbon reads as a body of light
     ctx.beginPath();
-    ctx.arc(cx, cy, cdR + gap + nSeg * STEP + 2, 0, TAU);
-    ctx.stroke();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath();
+    const midHue = this.hue(Math.floor(BAR_COUNT / 2), 0.6);
+    ctx.fillStyle = `hsla(${midHue.toFixed(1)},${sat}%,58%,0.10)`;
+    ctx.fill();
+
+    // per-segment stroke keeps the palette gradient around the ring
+    for (let i = 0; i < BAR_COUNT; i++) {
+      const j = (i + 1) % BAR_COUNT;
+      const hue = this.hue(i, values[i]);
+      ctx.strokeStyle = `hsla(${hue.toFixed(1)},${sat}%,${64 + Math.round(values[i] * 22)}%,0.95)`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(pts[i][0], pts[i][1]);
+      ctx.lineTo(pts[j][0], pts[j][1]);
+      ctx.stroke();
+
+      if (values[i] > 0.25) {
+        ctx.fillStyle = `hsla(${hue.toFixed(1)},${sat}%,95%,1)`;
+        ctx.fillRect(Math.round(pts[i][0]), Math.round(pts[i][1]), 1, 1);
+      }
+    }
+
+    this.guideRing(cdR + gap + barMax + 3);
+  }
+
+  /** Solid rotated slabs — heavy, blocky, great for bass-driven music. */
+  drawBlocks(values) {
+    const { ctx, cx, cy, cdR, gap, barMax } = this;
+    const sat = paletteSat(this.vizPalette);
+    const slot = TAU / BAR_COUNT;
+    const inner = cdR + gap;
+
+    for (let i = 0; i < BAR_COUNT; i++) {
+      const v = values[i];
+      const hue = this.hue(i, v);
+      const len = Math.max(2, Math.round(v * barMax));
+      const w = Math.max(2, Math.round(slot * (cdR + gap) * 0.62));
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-Math.PI / 2 + i * slot);
+
+      ctx.fillStyle = `hsla(${hue.toFixed(1)},${sat}%,58%,0.18)`;
+      ctx.fillRect(Math.round(inner), -Math.round(w / 2) - 1, len + 1, w + 2);
+
+      ctx.fillStyle = `hsla(${hue.toFixed(1)},${sat}%,60%,0.92)`;
+      ctx.fillRect(Math.round(inner), -Math.round(w / 2), len, w);
+
+      ctx.fillStyle = `hsla(${hue.toFixed(1)},${sat}%,95%,1)`;
+      ctx.fillRect(Math.round(inner) + len - 1, -Math.round(w / 2), 1, w);
+
+      ctx.restore();
+    }
+
+    this.guideRing(inner + barMax + 2);
   }
 
   drawCd() {

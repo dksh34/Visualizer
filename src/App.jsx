@@ -7,6 +7,7 @@ import ActionPanel from './components/ActionPanel';
 import RatingModal from './components/RatingModal';
 import RatingsMenu from './components/RatingsMenu';
 import SongPickerModal from './components/SongPickerModal';
+import MarketModal from './components/MarketModal';
 import SpecularButton from './components/SpecularButton';
 import Topography from './components/Topography';
 import ParticleRays from './components/ParticleRays';
@@ -14,8 +15,23 @@ import SlicedWaves from './components/SlicedWaves';
 import SignalOrb from './components/SignalOrb';
 import TargetCursor from './components/TargetCursor';
 import { PixelVisualizer } from './engine/visualizer';
+import { cdArtCanvas } from './engine/cdArt';
 import { initAudio, getAnalyser, resumeAudio } from './audio/audioEngine';
 import { loadImage, stripWhiteBackground } from './utils/image';
+import { DEFAULT_EQUIPPED, MIN_PLAY_SECONDS, REWARD_PER_SONG, itemById } from './market/catalog';
+import {
+  allTracks,
+  deleteTrack,
+  loadCosmetics,
+  loadSelectedId,
+  loadTrackMeta,
+  loadWallet,
+  putTrack,
+  saveCosmetics,
+  saveSelectedId,
+  saveTrackMeta,
+  saveWallet,
+} from './store/persistence';
 
 const PHASE = {
   IDLE: 'IDLE',
@@ -83,7 +99,18 @@ export default function App() {
   const [ratingOpen, setRatingOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [marketOpen, setMarketOpen] = useState(false);
   const [hasRatedRun, setHasRatedRun] = useState(false);
+
+  /* per-user persistence: wallet, owned/equipped cosmetics, song library */
+  const [wallet, setWallet] = useState(loadWallet);
+  const [cosmetics, setCosmetics] = useState(loadCosmetics);
+  const [toast, setToast] = useState(null);
+  const [pendingSelectId, setPendingSelectId] = useState(null);
+  const [libraryReady, setLibraryReady] = useState(false);
+  const toastTimer = useRef(0);
+  const playAccRef = useRef(0); // seconds of the current track actually listened to
+  const playPosRef = useRef(0);
 
   const isLive = phase === PHASE.PLAY && !paused;
   const mode = isLive ? 'live' : 'ambient';
@@ -99,17 +126,103 @@ export default function App() {
     };
   }, []);
 
+  /* NOTE: the disc image is owned by the "equipped CD art" effect below,
+     which loads cd.png whenever the factory disc is the equipped one. */
+
+  useEffect(() => () => urlsRef.current.forEach((url) => URL.revokeObjectURL(url)), []);
+
+  /* --------------------------------------------------------- persistence */
+
+  useEffect(() => {
+    saveWallet(wallet);
+  }, [wallet]);
+
+  useEffect(() => {
+    saveCosmetics(cosmetics);
+  }, [cosmetics]);
+
+  /* the library must be restored before we start writing back to storage,
+     otherwise the first save would wipe the saved song list / selection */
+  useEffect(() => {
+    if (!libraryReady) return;
+    saveTrackMeta(tracks.filter((t) => !t.locked));
+  }, [tracks, libraryReady]);
+
+  useEffect(() => {
+    if (!libraryReady) return;
+    const t = tracks[selected];
+    if (t) saveSelectedId(t.id);
+  }, [tracks, selected, libraryReady]);
+
+  /* restore the user's library (and their last pick) after a reload */
   useEffect(() => {
     let cancelled = false;
-    loadImage(`${import.meta.env.BASE_URL}cd.png`).then((img) => {
-      if (!cancelled && img && !customCdRef.current) setCdSource(img);
-    });
+    (async () => {
+      try {
+        const meta = loadTrackMeta();
+        const savedId = loadSelectedId();
+        const rows = await allTracks();
+        if (cancelled || !meta.length) return;
+        const byId = new Map(rows.map((r) => [r.id, r]));
+        const restored = [];
+        meta.forEach((m) => {
+          const row = byId.get(m.id);
+          if (!row) return;
+          const url = URL.createObjectURL(row.blob);
+          urlsRef.current.push(url);
+          restored.push({ id: m.id, name: m.name, url, locked: false });
+        });
+        if (restored.length) {
+          setTracks((prev) => {
+            const have = new Set(prev.map((t) => t.id));
+            const fresh = restored.filter((t) => !have.has(t.id));
+            return fresh.length ? [...prev, ...fresh] : prev;
+          });
+          if (savedId) setPendingSelectId(savedId);
+        }
+      } catch {
+        /* storage unavailable — session-only library */
+      } finally {
+        if (!cancelled) setLibraryReady(true);
+      }
+    })();
     return () => {
       cancelled = true;
     };
   }, []);
 
-  useEffect(() => () => urlsRef.current.forEach((url) => URL.revokeObjectURL(url)), []);
+  /* resolve the restored selection once the library is back in state */
+  useEffect(() => {
+    if (!pendingSelectId) return;
+    const i = tracks.findIndex((t) => t.id === pendingSelectId);
+    if (i >= 0) {
+      setSelected(i);
+      setPendingSelectId(null);
+    }
+  }, [pendingSelectId, tracks]);
+
+  /* applied marketplace cosmetics */
+  useEffect(() => {
+    const viz = itemById(cosmetics.equipped.viz);
+    if (viz) engineRef.current?.setVisualStyle(viz.style, viz.palette);
+  }, [cosmetics.equipped.viz]);
+
+  useEffect(() => {
+    if (customCdRef.current) return undefined; // an uploaded disc wins until re-equipped
+    const art = itemById(cosmetics.equipped.cd);
+    if (art && art.scheme) {
+      setCdSource(cdArtCanvas(art.scheme, 128));
+      setCdName(art.name);
+      return undefined;
+    }
+    let cancelled = false;
+    loadImage(`${import.meta.env.BASE_URL}cd.png`).then((img) => {
+      if (!cancelled && img && !customCdRef.current && !itemById(cosmetics.equipped.cd)?.scheme) setCdSource(img);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [cosmetics.equipped.cd]);
 
   useEffect(() => {
     engineRef.current?.setMode(mode);
@@ -155,7 +268,14 @@ export default function App() {
     if (!MEDIA_PHASES.has(phase)) return undefined;
     const id = setInterval(() => {
       const a = audioRef.current;
-      if (a) setTime({ current: a.currentTime, duration: Number.isFinite(a.duration) ? a.duration : 0 });
+      if (!a) return;
+      setTime({ current: a.currentTime, duration: Number.isFinite(a.duration) ? a.duration : 0 });
+      // bank "listened seconds" so we can credit songs the user actually played
+      if (!a.paused && Number.isFinite(a.currentTime)) {
+        const prev = playPosRef.current;
+        if (a.currentTime >= prev) playAccRef.current += Math.min(0.6, a.currentTime - prev);
+        playPosRef.current = a.currentTime;
+      }
     }, 120);
     return () => clearInterval(id);
   }, [phase]);
@@ -193,6 +313,25 @@ export default function App() {
   const haltSequence = useCallback(() => {
     seqRef.current += 1;
   }, []);
+
+  const showToast = useCallback((text) => {
+    setToast({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, text });
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 2800);
+  }, []);
+
+  /** Bank credit for a song the user actually listened to. */
+  const awardPlay = useCallback(() => {
+    playAccRef.current = 0;
+    setWallet((w) => ({ ...w, credits: w.credits + REWARD_PER_SONG, songsPlayed: w.songsPlayed + 1 }));
+    showToast(`+${REWARD_PER_SONG} ✦ SONG PLAYED`);
+  }, [showToast]);
+
+  /** Switching away mid-song still counts if they gave it a fair listen. */
+  const maybeAwardSkip = useCallback(() => {
+    if (playAccRef.current >= MIN_PLAY_SECONDS) awardPlay();
+    else playAccRef.current = 0;
+  }, [awardPlay]);
 
   /* -------------------------------------------------------------- actions */
 
