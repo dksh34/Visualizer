@@ -5,7 +5,7 @@ import { trackLabel } from '../utils/format';
 const SUNSET =
   'https://images.unsplash.com/photo-1778849097774-0ab2a873a858?w=900&q=80&auto=format&fit=crop';
 
-export default function TracklistCard({ tracks, selected, onSelect, onAddFiles, focused }) {
+export default function TracklistCard({ tracks, selected, onSelect, onAddFiles, onRemove, focused }) {
   const height = Math.min(360, 96 + Math.max(1, tracks.length) * 34);
 
   return (
@@ -13,9 +13,9 @@ export default function TracklistCard({ tracks, selected, onSelect, onAddFiles, 
       <TiltedCard
         imageSrc={SUNSET}
         altText=""
-        containerWidth="min(330px, 80vw)"
+        containerWidth="min(340px, 82vw)"
         containerHeight={`${height}px`}
-        imageWidth="min(330px, 80vw)"
+        imageWidth="min(340px, 82vw)"
         imageHeight={`${height}px`}
         rotateAmplitude={8}
         glare={0.5}
@@ -53,7 +53,27 @@ export default function TracklistCard({ tracks, selected, onSelect, onAddFiles, 
                 onClick={() => onSelect(i)}
               >
                 <span className="track-name">{trackLabel(i, t.name)}</span>
-                {selected === i && <span className="track-active-dot">▶</span>}
+                <span className="track-row-right">
+                  {selected === i && <span className="track-active-dot">▶</span>}
+                  {t.locked ? (
+                    <span className="track-lock" title="Default track cannot be removed">
+                      DEF
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="track-remove cursor-target"
+                      data-cursor-label="REMOVE"
+                      aria-label={`Remove ${t.name}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onRemove?.(t.id);
+                      }}
+                    >
+                      ✕
+                    </button>
+                  )}
+                </span>
               </li>
             ))}
           </ul>

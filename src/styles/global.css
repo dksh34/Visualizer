@@ -594,6 +594,37 @@ body {
   text-shadow: 0 0 8px rgba(56, 242, 255, 0.8);
 }
 
+.track-row-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.track-lock {
+  font-size: 6px;
+  letter-spacing: 0.5px;
+  color: var(--lime);
+  border: 1px solid rgba(198, 255, 94, 0.4);
+  padding: 2px 4px;
+}
+
+.track-remove {
+  background: rgba(255, 61, 242, 0.14);
+  border: 1px solid rgba(255, 61, 242, 0.45);
+  color: #ffd6fc;
+  font-family: inherit;
+  font-size: 6.5px;
+  line-height: 1;
+  padding: 3px 5px;
+  cursor: pointer;
+}
+
+.track-remove:hover {
+  background: rgba(255, 61, 242, 0.35);
+  color: #ffffff;
+}
+
 /* -------------------------------------------------------- home deck */
 
 .home-deck-slot {

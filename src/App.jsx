@@ -38,6 +38,13 @@ const MEDIA_PHASES = new Set([PHASE.PLAY, PHASE.OUTRO, PHASE.DISCONNECTED, PHASE
 const VIZ_PHASES = new Set([PHASE.INTRO, PHASE.CONNECTED, PHASE.PLAY, PHASE.OUTRO, PHASE.DISCONNECTED, PHASE.ENDED]);
 const RATINGS_KEY = 'the-visualizer:ratings:v1';
 
+const DEFAULT_TRACK = {
+  id: 'default-beat',
+  name: 'DEFAULT BEAT',
+  url: `${import.meta.env.BASE_URL}Default-beat.mp3`,
+  locked: true,
+};
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function loadSavedRatings() {
@@ -63,8 +70,8 @@ export default function App() {
   const urlsRef = useRef([]);
   const customCdRef = useRef(false);
 
-  const [phase, setPhase] = useState(PHASE.IDLE);
-  const [tracks, setTracks] = useState([]);
+  const [phase, setPhase] = useState(PHASE.HOME);
+  const [tracks, setTracks] = useState([DEFAULT_TRACK]);
   const [selected, setSelected] = useState(0);
   const [cdSource, setCdSource] = useState(null);
   const [cdName, setCdName] = useState('');
@@ -218,9 +225,29 @@ export default function App() {
       id: `${Date.now()}-${i}-${f.name}`,
       name: f.name.replace(/\.[^.]+$/, ''),
       url: URL.createObjectURL(f),
+      locked: false,
     }));
     created.forEach((c) => urlsRef.current.push(c.url));
     setTracks((prev) => [...prev, ...created]);
+  }, []);
+
+  const removeTrack = useCallback((id) => {
+    setTracks((prev) => {
+      const idx = prev.findIndex((t) => t.id === id);
+      if (idx === -1 || prev[idx].locked) return prev;
+      const removed = prev[idx];
+      if (removed.url?.startsWith('blob:')) {
+        URL.revokeObjectURL(removed.url);
+        urlsRef.current = urlsRef.current.filter((u) => u !== removed.url);
+      }
+      const next = prev.filter((t) => t.id !== id);
+      setSelected((cur) => {
+        if (cur === idx) return 0;
+        if (cur > idx) return cur - 1;
+        return Math.min(cur, Math.max(0, next.length - 1));
+      });
+      return next;
+    });
   }, []);
 
   const handleCdFile = (event) => {
@@ -561,6 +588,7 @@ export default function App() {
               selected={selected}
               onSelect={setSelected}
               onAddFiles={() => audioInputRef.current?.click()}
+              onRemove={removeTrack}
               focused={listFocus}
             />
             <HomeDeckCard
