@@ -645,19 +645,38 @@ body {
 }
 
 .track-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  width: 17px;
+  height: 17px;
+  min-width: 17px;
+  padding: 0;
   background: rgba(255, 61, 242, 0.14);
   border: 1px solid rgba(255, 61, 242, 0.45);
   color: #ffd6fc;
   font-family: inherit;
-  font-size: 6.5px;
+  font-size: 8px;
   line-height: 1;
-  padding: 3px 5px;
   cursor: pointer;
+  box-shadow: none;
+  transition: background 0.12s steps(2, end), color 0.12s steps(2, end), transform 0.08s steps(2, end);
 }
 
 .track-remove:hover {
-  background: rgba(255, 61, 242, 0.35);
+  background: rgba(255, 61, 242, 0.45);
+  border-color: var(--magenta);
   color: #ffffff;
+}
+
+.track-remove:active {
+  transform: translateY(1px);
+}
+
+.track-remove:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px #ffffff;
 }
 
 /* -------------------------------------------------------- home deck */
@@ -869,18 +888,36 @@ body {
 }
 
 .icon-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
   background: rgba(255, 255, 255, 0.08);
   color: var(--ink);
   border: 1px solid rgba(56, 242, 255, 0.3);
   font-family: inherit;
-  font-size: 10px;
-  padding: 6px 8px;
+  font-size: 11px;
+  line-height: 1;
+  padding: 0;
   cursor: pointer;
+  transition: background 0.12s steps(2, end), border-color 0.12s steps(2, end), transform 0.08s steps(2, end);
 }
 
 .icon-close:hover {
-  background: rgba(255, 61, 242, 0.25);
+  background: rgba(255, 61, 242, 0.3);
   border-color: var(--magenta);
+  color: #ffffff;
+}
+
+.icon-close:active {
+  transform: translateY(1px);
+}
+
+.icon-close:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px #ffffff;
 }
 
 .rating-track-label {
@@ -1003,6 +1040,47 @@ body {
 
 .link-back:hover {
   color: #ffffff;
+}
+
+/* ------------------------------------------------------- song picker */
+
+.modal-card-wrap {
+  position: relative;
+  z-index: 1;
+}
+
+.panel--picker {
+  gap: 12px;
+  padding: 18px;
+}
+
+.track-list--picker {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: rgba(0, 0, 0, 0.5);
+  box-shadow: inset 0 0 0 1px rgba(56, 242, 255, 0.2);
+}
+
+.track-list--picker .track-row {
+  padding: 10px 11px;
+}
+
+.track-name--lg {
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+
+.picker-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  flex: 0 0 auto;
 }
 
 /* ----------------------------------------------------------- mobile */

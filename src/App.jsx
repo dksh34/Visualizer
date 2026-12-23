@@ -6,6 +6,7 @@ import MediaBar from './components/MediaBar';
 import ActionPanel from './components/ActionPanel';
 import RatingModal from './components/RatingModal';
 import RatingsMenu from './components/RatingsMenu';
+import SongPickerModal from './components/SongPickerModal';
 import SpecularButton from './components/SpecularButton';
 import Topography from './components/Topography';
 import ParticleRays from './components/ParticleRays';
@@ -75,10 +76,13 @@ export default function App() {
     micro: 0,
     flux: 0,
     beatCount: 0,
+    energy: 0.4,
+    bpm: 0,
   });
   const [ratings, setRatings] = useState(loadSavedRatings);
   const [ratingOpen, setRatingOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [hasRatedRun, setHasRatedRun] = useState(false);
 
   const isLive = phase === PHASE.PLAY && !paused;
@@ -123,7 +127,9 @@ export default function App() {
           Math.abs(prev.beat - s.beat) < 0.004 &&
           Math.abs(prev.snare - s.snare) < 0.004 &&
           Math.abs(prev.melody - s.melody) < 0.004 &&
-          Math.abs(prev.micro - s.micro) < 0.004
+          Math.abs(prev.micro - s.micro) < 0.004 &&
+          Math.abs(prev.energy - s.energy) < 0.01 &&
+          prev.bpm === s.bpm
         ) {
           return prev;
         }
@@ -137,6 +143,8 @@ export default function App() {
           micro: s.micro,
           flux: s.flux,
           beatCount: s.beatCount,
+          energy: s.energy,
+          bpm: s.bpm,
         };
       });
     }, intervalMs);
@@ -250,8 +258,8 @@ export default function App() {
   };
 
   /** HOME -> PLAYING directly (no static noise, no connected/disconnected voice) */
-  const startDisc = async () => {
-    const track = tracks[selected];
+  const startTrack = async (index) => {
+    const track = tracks[index];
     if (!track) return;
     initAudio(audioRef.current);
     resumeAudio();
@@ -259,7 +267,9 @@ export default function App() {
     haltSequence();
     setRatingOpen(false);
     setMenuOpen(false);
+    setPickerOpen(false);
     setHasRatedRun(false);
+    setSelected(index);
 
     const id = ++seqRef.current;
     const alive = () => seqRef.current === id;
@@ -289,6 +299,8 @@ export default function App() {
       }
     }
   };
+
+  const startDisc = () => startTrack(selected);
 
   /** natural end -> ENDED directly */
   const handleEnded = () => {
@@ -348,6 +360,7 @@ export default function App() {
     (focusList = false) => {
       haltSequence();
       setRatingOpen(false);
+      setPickerOpen(false);
       const audio = audioRef.current;
       if (audio) {
         try {
@@ -393,38 +406,54 @@ export default function App() {
 
   const showTopography = VIZ_PHASES.has(phase);
 
+  // 0 = slow/melodic track, 1 = high-beat track. Everything that has a
+  // "tempo" (backdrops, blob, hue drift, rays) scales off this one value.
+  const energy = Math.min(1, Math.max(0, audioMetrics.energy ?? 0.4));
+
   const topoElevation =
     0.32 + audioMetrics.melody * 0.55 + audioMetrics.micro * 0.45 + audioMetrics.beat * 1.85 + audioMetrics.snare * 0.5;
   const topoGlow = 0.25 + audioMetrics.melody * 0.5 + audioMetrics.high * 0.65 + audioMetrics.beat * 1.55;
   const topoBrightness = 0.55 + audioMetrics.melody * 0.35 + audioMetrics.micro * 0.3 + audioMetrics.beat * 1.15;
   const topoLineWidth = 0.9 + audioMetrics.melody * 0.35 + audioMetrics.beat * 1.55;
-  const topoMorph = isLive ? audioMetrics.melody * 0.28 + audioMetrics.micro * 0.55 + audioMetrics.beat * 1.15 : 0;
-  const topoGlitch = audioMetrics.beat > 0.52 ? Math.min(0.65, (audioMetrics.beat - 0.52) * 1.35) : 0;
+  const topoMorph = isLive
+    ? (audioMetrics.melody * 0.28 + audioMetrics.micro * 0.55 + audioMetrics.beat * 1.15) * (0.45 + 0.75 * energy)
+    : 0;
+  const topoGlitch = audioMetrics.beat > 0.52 ? Math.min(0.65, (audioMetrics.beat - 0.52) * 1.35) * (0.35 + 0.9 * energy) : 0;
 
   const orbLevel = isLive
     ? Math.min(
         1.2,
         0.06 +
-          audioMetrics.melody * 0.45 +
-          audioMetrics.micro * 0.5 +
-          audioMetrics.beat * 0.9 +
-          audioMetrics.snare * 0.42 +
-          audioMetrics.high * 0.28
+          audioMetrics.melody * (0.5 - 0.08 * energy) +
+          audioMetrics.micro * (0.3 + 0.26 * energy) +
+          audioMetrics.beat * (0.34 + 0.6 * energy) +
+          audioMetrics.snare * (0.18 + 0.28 * energy) +
+          audioMetrics.high * (0.14 + 0.18 * energy)
       )
     : Math.min(1.15, 0.12 + audioMetrics.level * 1.05 + audioMetrics.micro * 0.35);
   const orbScale = isLive
     ? 0.94 +
       audioMetrics.melody * 0.09 +
-      audioMetrics.micro * 0.06 +
-      audioMetrics.beat * 0.22 +
-      audioMetrics.snare * 0.08
+      audioMetrics.micro * (0.03 + 0.04 * energy) +
+      audioMetrics.beat * (0.08 + 0.16 * energy) +
+      audioMetrics.snare * (0.04 + 0.05 * energy)
     : 0.92 + audioMetrics.level * 0.22 + audioMetrics.melody * 0.06;
   const orbGlowPx = isLive
-    ? Math.round(12 + audioMetrics.beat * 34 + audioMetrics.melody * 16 + audioMetrics.high * 12)
+    ? Math.round(12 + audioMetrics.beat * (12 + 24 * energy) + audioMetrics.melody * 16 + audioMetrics.high * 12)
     : Math.round(12 + audioMetrics.level * 34);
   const orbGlowAlpha = isLive
-    ? Math.min(0.95, 0.28 + audioMetrics.beat * 0.55 + audioMetrics.melody * 0.22).toFixed(2)
+    ? Math.min(0.95, 0.28 + audioMetrics.beat * (0.25 + 0.32 * energy) + audioMetrics.melody * 0.22).toFixed(2)
     : Math.min(0.9, 0.28 + audioMetrics.level * 0.55).toFixed(2);
+
+  // blue blob tempo: slow ballads drift and ripple lazily, EDM snaps along
+  const orbSpeed = isLive
+    ? 0.45 +
+      energy * 0.55 +
+      audioMetrics.melody * (0.75 + 0.75 * energy) +
+      audioMetrics.micro * (0.65 + 1.25 * energy) +
+      audioMetrics.beat * (1.0 + 2.3 * energy) +
+      audioMetrics.high * (0.55 + 1.1 * energy)
+    : 0.7 + audioMetrics.level * 1.6;
 
   return (
     <div className="stage" data-phase={phase}>
@@ -445,7 +474,7 @@ export default function App() {
             elevation={topoElevation}
             foreground={0.22}
             tilt={34}
-            speed={0}
+            speed={0.05 + energy * 0.5}
             morph={topoMorph}
             glow={topoGlow}
             depthOfField={0.35}
@@ -474,6 +503,7 @@ export default function App() {
               position={0.74}
               fade={0}
               opacity={0.78}
+              speed={0.3 + energy * 1.1}
               mouseInteraction
             />
           </div>
@@ -481,14 +511,14 @@ export default function App() {
             <ParticleRays
               color="#38f2ff"
               particleColor="#ff7ce5"
-              intensity={1.05}
+              intensity={0.9 + energy * 0.35}
               angle={0}
               spread={1.15}
               length={1.05}
               particleCount={14000}
-              speed={1}
-              sparkle={1.15}
-              rippleStrength={1.15}
+              speed={0.45 + energy * 0.95}
+              sparkle={0.8 + energy * 0.55}
+              rippleStrength={0.85 + energy * 0.6}
               intro
             />
           </div>
@@ -511,18 +541,10 @@ export default function App() {
             size="clamp(210px, 34vmin, 310px)"
             color="#2852f5"
             highlight="#38f2ff"
-            speed={
-              isLive
-                ? 0.75 +
-                  audioMetrics.melody * 1.4 +
-                  audioMetrics.micro * 1.8 +
-                  audioMetrics.beat * 3.2 +
-                  audioMetrics.high * 1.5
-                : 1.15 + audioMetrics.level * 2.4
-            }
+            speed={orbSpeed}
             intensity={
               isLive
-                ? 0.8 + audioMetrics.melody * 0.4 + audioMetrics.beat * 1.1 + audioMetrics.snare * 0.45
+                ? 0.8 + audioMetrics.melody * 0.4 + audioMetrics.beat * (0.5 + 0.7 * energy) + audioMetrics.snare * 0.45
                 : 0.9 + audioMetrics.level * 0.85
             }
             sensitivity={isLive ? 1.75 : 1.7}
@@ -622,7 +644,7 @@ export default function App() {
           {phase === PHASE.ENDED && (
             <ActionPanel
               onHome={() => goHome(false)}
-              onSelectNew={() => goHome(true)}
+              onSelectNew={() => setPickerOpen(true)}
               onRate={() => setRatingOpen(true)}
               hasRated={hasRatedRun}
             />
@@ -634,6 +656,17 @@ export default function App() {
             trackName={track?.name}
             onSubmit={handleRatingSubmit}
             onClose={() => setRatingOpen(false)}
+          />
+        )}
+
+        {pickerOpen && (
+          <SongPickerModal
+            tracks={tracks}
+            selected={selected}
+            onSelect={startTrack}
+            onAddFiles={() => audioInputRef.current?.click()}
+            onRemove={removeTrack}
+            onClose={() => setPickerOpen(false)}
           />
         )}
       </div>

@@ -48,6 +48,15 @@ export class PixelVisualizer {
     this.beatCount = 0;
     this.lastBeatAt = -1000;
     this.level = 0;
+    // genre adaptation: 0 = slow/melodic (ballad, ambient, jazz),
+    // 1 = high-beat (EDM, DnB, trap). Drives envelopes, bar smoothing,
+    // hue drift, CD spin and every backdrop speed in the app.
+    this.energy = 0.42;
+    this.bpm = 0;
+    this.bpmTarget = 0;
+    this.onsets = [];
+    this.lastOnsetAt = -1000;
+    this._tempoAt = 0;
     this.lastRing = -1000;
     this.cdSource = null;
     this.cdNative = null;
@@ -113,6 +122,8 @@ export class PixelVisualizer {
       micro: this.microPulse,
       flux: this.flux,
       beatCount: this.beatCount,
+      energy: this.energy,
+      bpm: this.bpm,
       mode: this.mode,
     };
   }
@@ -251,24 +262,38 @@ export class PixelVisualizer {
     const snare = Math.min(1, midFlux * 3.6 + rmsFlux * 0.35);
     const hat = Math.min(1, highFlux * 3.4);
 
-    // Snappy beat-bounce envelopes: instant attack, crisp decay
+    // Genre-adaptive envelope snap: slow ballads get long, creamy decays so the
+    // visuals glide; high-beat tracks get instant, punchy transients.
+    const e = this.energy;
+    const snap = 0.5 + e * 0.5;
+
+    // Beat-bounce envelopes: instant attack, decay tuned to the track's tempo
     if (kick > this.beatPulse) this.beatPulse = kick;
-    else this.beatPulse *= Math.exp(-dt * 11.5);
+    else this.beatPulse *= Math.exp(-dt * (6.0 + 9.5 * e));
 
     if (snare > this.snarePulse) this.snarePulse = snare;
-    else this.snarePulse *= Math.exp(-dt * 13.0);
+    else this.snarePulse *= Math.exp(-dt * (7.0 + 8.0 * e));
 
     if (hat > this.highPulse) this.highPulse = hat;
-    else this.highPulse *= Math.exp(-dt * 14.5);
+    else this.highPulse *= Math.exp(-dt * (8.0 + 8.0 * e));
 
     // Smooth melody/vocal body level (so quiet sustained notes & vocals always breathe visibly)
     const melodyTarget = Math.min(1, normMid * 0.65 + normHigh * 0.2 + normSub * 0.15);
-    this.melodyLevel += (melodyTarget - this.melodyLevel) * (1 - Math.exp(-dt * 9.0));
+    this.melodyLevel += (melodyTarget - this.melodyLevel) * (1 - Math.exp(-dt * (6.0 + 4.0 * e)));
 
-    if ((kick > 0.3 || (snare > 0.48 && rmsFlux > 0.25)) && now - this.lastBeatAt > 170) {
-      this.lastBeatAt = now;
-      this.beatCount += 1;
+    if (kick > 0.3 || (snare > 0.48 && rmsFlux > 0.25)) {
+      if (now - this.lastBeatAt > 170) {
+        this.lastBeatAt = now;
+        this.beatCount += 1;
+      }
+      // onset candidate for tempo estimation (separate, tighter guard)
+      if (now - this.lastOnsetAt > 145) {
+        this.lastOnsetAt = now;
+        this.onsets.push(now);
+        if (this.onsets.length > 24) this.onsets.shift();
+      }
     }
+    this.updateEnergy(now, dt);
 
     // Logarithmic 32-band mirrored equalizer (32Hz -> 15kHz) with per-band AGC + frame-to-frame micro-flux
     const minFreq = 32;
@@ -277,7 +302,13 @@ export class PixelVisualizer {
     let peak = 0;
     let fluxSum = 0;
     let microSum = 0;
-    const floorBase = 0.08;
+    const floorBase = 0.08 + this.melodyLevel * 0.1 * (1 - e);
+    // slow tracks: bars ride the band level (calm, legato) — fast tracks: bars chase transients (frantic)
+    const relW = 0.5 - 0.06 * e;
+    const fluxW = 1.6 + 0.9 * e;
+    const microW = 1.2 + 0.8 * e;
+    const rise = 0.5 + 0.42 * e;
+    const fall = 0.14 + 0.2 * e;
 
     for (let k = 0; k < half; k++) {
       const f0 = minFreq * Math.pow(ratio, k / half);
@@ -303,18 +334,18 @@ export class PixelVisualizer {
 
       const rel = Math.max(0, Math.min(1, (m - this.bandAvg[k] * 0.38) / Math.max(0.12, this.bandPeak[k] - this.bandAvg[k] * 0.38)));
       const zoneBoost =
-        k < 9
+        (k < 9
           ? this.beatPulse * 0.36
           : k < 21
             ? this.snarePulse * 0.28 + this.melodyLevel * 0.14
-            : this.highPulse * 0.32 + bMicro * 1.4;
-      const dance = Math.min(1, rel * 0.44 + bFlux * 2.4 + bMicro * 1.9 + zoneBoost);
+            : this.highPulse * 0.32 + bMicro * 1.4) * snap;
+      const dance = Math.min(1, rel * relW + bFlux * fluxW + bMicro * microW + zoneBoost);
 
       const indices = [k, BAR_COUNT - 1 - k];
       for (const i of indices) {
         const target = Math.max(floorBase, Math.min(1, floorBase + dance * (1 - floorBase)));
         const prev = this.smooth[i];
-        const next = target > prev ? prev + (target - prev) * 0.86 : prev + (target - prev) * 0.28;
+        const next = target > prev ? prev + (target - prev) * rise : prev + (target - prev) * fall;
         this.smooth[i] = next;
         out[i] = next;
         peak = Math.max(peak, next);
@@ -324,13 +355,51 @@ export class PixelVisualizer {
     this.flux = Math.min(1, (fluxSum / half) * 2.8);
     const microTarget = Math.min(1, (microSum / half) * 5.2 + rmsFlux * 0.85);
     if (microTarget > this.microPulse) this.microPulse = microTarget;
-    else this.microPulse *= Math.exp(-dt * 15.0);
+    else this.microPulse *= Math.exp(-dt * (9.0 + 8.0 * e));
 
     const overall = normSub * 0.38 + normMid * 0.42 + normHigh * 0.2;
     this.level += (overall - this.level) * 0.38;
     this.peak = peak;
-    this.bassEnv = Math.max(this.beatPulse, this.bassEnv * Math.exp(-dt * 9.0));
+    this.bassEnv = Math.max(this.beatPulse, this.bassEnv * Math.exp(-dt * (5.5 + 5.5 * e)));
     return out;
+  }
+
+  /**
+   * Estimates how "fast" the current music is (0 slow/melodic .. 1 high-beat)
+   * from onset density + a rolling median inter-onset interval (BPM).
+   * Everything downstream (hue drift, CD spin, backdrop speeds, bar smoothing)
+   * reads this, so one ballad and one drum-and-bass track both look right.
+   */
+  updateEnergy(now, dt) {
+    // onset activity: onsets per second over the last ~2.4s
+    let recent = 0;
+    for (let i = this.onsets.length - 1; i >= 0; i--) {
+      if (now - this.onsets[i] < 2400) recent++;
+      else break;
+    }
+    const activity = Math.min(1, recent / 2.4 / 4.2);
+
+    // rolling-median BPM (recomputed a few times a second, cheap on <=12 intervals)
+    if (this.onsets.length >= 5 && now - this._tempoAt > 420) {
+      this._tempoAt = now;
+      const iv = [];
+      for (let i = Math.max(1, this.onsets.length - 12); i < this.onsets.length; i++) {
+        const d = this.onsets[i] - this.onsets[i - 1];
+        if (d >= 230 && d <= 2200) iv.push(d);
+      }
+      if (iv.length >= 3) {
+        iv.sort((a, b) => a - b);
+        let bpm = 60000 / iv[Math.floor(iv.length / 2)];
+        while (bpm < 62) bpm *= 2;
+        while (bpm > 190) bpm /= 2;
+        this.bpm = Math.round(bpm);
+        this.bpmTarget = Math.min(1, Math.max(0, (bpm - 62) / (175 - 62)));
+      }
+    }
+
+    const target = Math.min(1, 0.6 * this.bpmTarget + 0.4 * activity);
+    // ~1.1s time constant: adapts within a bar, never twitches frame-to-frame
+    this.energy += (Math.max(0.05, target) - this.energy) * (1 - Math.exp(-dt / 1.1));
   }
 
   readAmbient(now) {
@@ -361,6 +430,8 @@ export class PixelVisualizer {
     this.highPulse *= 0.85;
     this.flux *= 0.85;
     this.bassEnv = Math.max(0, this.bassEnv - 0.03);
+    // no music playing: settle into a lively mid-tempo so idle motion stays punchy
+    this.energy += (0.55 - this.energy) * 0.04;
     return out;
   }
 
@@ -371,7 +442,7 @@ export class PixelVisualizer {
     if (this.mode === 'live') {
       for (let i = 0; i < BAR_COUNT; i++) {
         const v = values[i];
-        if (v > 0.62 && Math.random() < 0.18 + this.highPulse * 0.15) {
+        if (v > 0.62 && Math.random() < 0.08 + this.energy * 0.2 + this.highPulse * 0.15) {
           const a = -Math.PI / 2 + (i / BAR_COUNT) * TAU;
           const rr = this.cdR + this.gap + v * this.barMax;
           this.sparks.push({
@@ -384,25 +455,27 @@ export class PixelVisualizer {
           });
         }
       }
-      // shockwave ring on heavy bass hits
-      if (this.bassEnv > 0.42 && now - this.lastRing > 420) {
+      // shockwave ring on heavy bass hits (rarer + slower on mellow tracks)
+      if (this.bassEnv > 0.44 && now - this.lastRing > 420 + (1 - this.energy) * 560) {
         this.lastRing = now;
         this.rings.push({ r: this.cdR + 2, a: 0.55, hue: this.colorPhase });
       }
     }
 
+    const ringSpeed = 24 + 34 * this.energy;
+    const ringFade = 0.4 + 0.5 * this.energy;
     for (let i = this.sparks.length - 1; i >= 0; i--) {
       const p = this.sparks[i];
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.vy += 26 * dt;
-      p.life -= dt * 1.6;
+      p.life -= dt * (1.0 + 0.8 * this.energy);
       if (p.life <= 0) this.sparks.splice(i, 1);
     }
     for (let i = this.rings.length - 1; i >= 0; i--) {
       const ring = this.rings[i];
-      ring.r += 46 * dt;
-      ring.a -= dt * 0.75;
+      ring.r += ringSpeed * dt;
+      ring.a -= dt * ringFade;
       if (ring.a <= 0) this.rings.splice(i, 1);
     }
     if (this.sparks.length > 260) this.sparks.splice(0, this.sparks.length - 260);
@@ -530,9 +603,10 @@ export class PixelVisualizer {
       this._fpsAt = now;
     }
 
-    // hue cycles continuously, CD spins at a constant 0.045 rad / frame @60fps
-    this.colorPhase = (this.colorPhase + dt * 44) % 360;
-    this.angle += 0.045 * (dt * 60);
+    // hue drift & CD spin scale with the track's energy: slow songs turn
+    // slowly and calmly, high-beat songs whip around
+    this.colorPhase = (this.colorPhase + dt * (15 + this.energy * 44)) % 360;
+    this.angle += (0.02 + this.energy * 0.05) * (dt * 60);
     if (this.angle > TAU) this.angle -= TAU;
 
     const values = this.mode === 'live' ? this.readLive(now, dt) : this.readAmbient(now);
