@@ -113,6 +113,7 @@ export default function App() {
   const toastTimer = useRef(0);
   const playAccRef = useRef(0); // seconds of the current track actually listened to
   const playPosRef = useRef(0);
+  const playAwardedRef = useRef(false); // once per play session of a track
 
   const isLive = phase === PHASE.PLAY && !paused;
   const mode = isLive ? 'live' : 'ambient';
@@ -266,6 +267,27 @@ export default function App() {
     return () => clearInterval(id);
   }, [isLive]);
 
+  const showToast = useCallback((text) => {
+    setToast({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, text });
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 2800);
+  }, []);
+
+  /** Bank credit for a song the user actually listened to (once per play). */
+  const awardPlay = useCallback(() => {
+    if (playAwardedRef.current) return;
+    playAwardedRef.current = true;
+    playAccRef.current = 0;
+    setWallet((w) => ({ ...w, credits: w.credits + REWARD_PER_SONG, songsPlayed: w.songsPlayed + 1 }));
+    showToast(`+${REWARD_PER_SONG} ✦ SONG PLAYED`);
+  }, [showToast]);
+
+  /** Switching away mid-song still counts if they gave it a fair listen. */
+  const maybeAwardSkip = useCallback(() => {
+    if (!playAwardedRef.current && playAccRef.current >= MIN_PLAY_SECONDS) awardPlay();
+    playAccRef.current = 0;
+  }, [awardPlay]);
+
   useEffect(() => {
     if (!MEDIA_PHASES.has(phase)) return undefined;
     const id = setInterval(() => {
@@ -275,12 +297,17 @@ export default function App() {
       // bank "listened seconds" so we can credit songs the user actually played
       if (!a.paused && Number.isFinite(a.currentTime)) {
         const prev = playPosRef.current;
-        if (a.currentTime >= prev) playAccRef.current += Math.min(0.6, a.currentTime - prev);
+        if (a.currentTime >= prev) {
+          playAccRef.current += Math.min(0.6, a.currentTime - prev);
+          if (!playAwardedRef.current && playAccRef.current >= MIN_PLAY_SECONDS) {
+            awardPlay();
+          }
+        }
         playPosRef.current = a.currentTime;
       }
     }, 120);
     return () => clearInterval(id);
-  }, [phase]);
+  }, [phase, awardPlay]);
 
   useEffect(() => {
     if (cdSource) engineRef.current?.setCdSource(cdSource);
@@ -315,25 +342,6 @@ export default function App() {
   const haltSequence = useCallback(() => {
     seqRef.current += 1;
   }, []);
-
-  const showToast = useCallback((text) => {
-    setToast({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, text });
-    window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 2800);
-  }, []);
-
-  /** Bank credit for a song the user actually listened to. */
-  const awardPlay = useCallback(() => {
-    playAccRef.current = 0;
-    setWallet((w) => ({ ...w, credits: w.credits + REWARD_PER_SONG, songsPlayed: w.songsPlayed + 1 }));
-    showToast(`+${REWARD_PER_SONG} ✦ SONG PLAYED`);
-  }, [showToast]);
-
-  /** Switching away mid-song still counts if they gave it a fair listen. */
-  const maybeAwardSkip = useCallback(() => {
-    if (playAccRef.current >= MIN_PLAY_SECONDS) awardPlay();
-    else playAccRef.current = 0;
-  }, [awardPlay]);
 
   /* ---------------------------------------------------------- marketplace */
 
@@ -451,6 +459,11 @@ export default function App() {
     const alive = () => seqRef.current === id;
     const audio = audioRef.current;
 
+    maybeAwardSkip();
+    playAccRef.current = 0;
+    playPosRef.current = 0;
+    playAwardedRef.current = false;
+
     try {
       audio.pause();
       audio.currentTime = 0;
@@ -479,9 +492,15 @@ export default function App() {
 
   const startDisc = () => startTrack(selected);
 
-  /** natural end -> ENDED directly */
+  /** natural end -> ENDED directly; award coins if not already credited during playback */
   const handleEnded = () => {
     haltSequence();
+    const audio = audioRef.current;
+    const dur = audio && Number.isFinite(audio.duration) ? audio.duration : 0;
+    const minNeeded = dur > 0 ? Math.min(MIN_PLAY_SECONDS, Math.max(1, dur * 0.6)) : MIN_PLAY_SECONDS;
+    if (!playAwardedRef.current && playAccRef.current >= minNeeded) {
+      awardPlay();
+    }
     setPaused(false);
     setTime((t) => ({ ...t, current: t.duration }));
     setPhase(PHASE.ENDED);
@@ -501,12 +520,14 @@ export default function App() {
   const seekTo = useCallback((seconds) => {
     const audio = audioRef.current;
     if (!audio || !Number.isFinite(seconds)) return;
+    const clamped = Math.max(0, seconds);
     try {
-      audio.currentTime = Math.max(0, seconds);
+      audio.currentTime = clamped;
     } catch {
       /* noop */
     }
-    setTime((t) => ({ ...t, current: Math.max(0, seconds) }));
+    playPosRef.current = clamped;
+    setTime((t) => ({ ...t, current: clamped }));
   }, []);
 
   const nudge = useCallback((delta) => {
@@ -519,6 +540,10 @@ export default function App() {
     const audio = audioRef.current;
     if (!audio) return;
     haltSequence();
+    maybeAwardSkip();
+    playAccRef.current = 0;
+    playPosRef.current = 0;
+    playAwardedRef.current = false;
     setRatingOpen(false);
     setHasRatedRun(false);
     try {
@@ -537,6 +562,10 @@ export default function App() {
   const goHome = useCallback(
     (focusList = false) => {
       haltSequence();
+      maybeAwardSkip();
+      playAccRef.current = 0;
+      playPosRef.current = 0;
+      playAwardedRef.current = false;
       setRatingOpen(false);
       setPickerOpen(false);
       const audio = audioRef.current;
@@ -556,7 +585,7 @@ export default function App() {
         setTimeout(() => setListFocus(false), 1600);
       }
     },
-    [haltSequence]
+    [haltSequence, maybeAwardSkip]
   );
 
   const handleRatingSubmit = ({ trackName, rating, author, anonymous }) => {
@@ -773,6 +802,12 @@ export default function App() {
           />
         </div>
 
+        {toast && (
+          <div className="coin-toast" key={toast.id} role="status" aria-live="polite">
+            {toast.text}
+          </div>
+        )}
+
         {phase === PHASE.IDLE && (
           <LoaderScreen
             tracks={tracks}
@@ -826,41 +861,22 @@ export default function App() {
           )}
 
           {phase === PHASE.HOME && (
-            <>
-              <SpecularButton
-                size="md"
-                radius={0}
-                className="btn-pixel btn-pixel--start btn-pixel--playnow cursor-target"
-                data-cursor-label="PLAY NOW"
-                textColor="#06131a"
-                lineColor="#ffffff"
-                baseColor="#1d2b10"
-                tint="#c6ff5e"
-                tintOpacity={0.92}
-                intensity={1.25}
-                disabled={tracks.length === 0}
-                onClick={startDisc}
-              >
-                ▶ PLAY NOW
-              </SpecularButton>
-
-              <SpecularButton
-                size="md"
-                radius={0}
-                className="btn-pixel btn-pixel--start cursor-target"
-                data-cursor-label="PLAY DISC"
-                textColor="#06131a"
-                lineColor="#ffffff"
-                baseColor="#0b2b31"
-                tint="#38f2ff"
-                tintOpacity={0.92}
-                intensity={1.25}
-                disabled={tracks.length === 0}
-                onClick={startDisc}
-              >
-                ▶ START DISC
-              </SpecularButton>
-            </>
+            <SpecularButton
+              size="md"
+              radius={0}
+              className="btn-pixel btn-pixel--start cursor-target"
+              data-cursor-label="PLAY DISC"
+              textColor="#06131a"
+              lineColor="#ffffff"
+              baseColor="#0b2b31"
+              tint="#38f2ff"
+              tintOpacity={0.92}
+              intensity={1.25}
+              disabled={tracks.length === 0}
+              onClick={startDisc}
+            >
+              ▶ START DISC
+            </SpecularButton>
           )}
 
           {MEDIA_PHASES.has(phase) && (

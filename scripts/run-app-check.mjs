@@ -184,17 +184,21 @@ async function main() {
     await page.screenshot({ path: `${SHOTS}01-home.png` });
     record('app:loader-to-home', pageErrors.length === 0, pageErrors.slice(0, 2).join(' | '));
 
-    /* ---- corner HUD, play-now button, no edge fade ---- */
+    /* ---- corner HUD, single START DISC button, no edge fade ---- */
     const extras = await page.evaluate(() => ({
       coin: !!document.querySelector('.coin-hud .pixel-coin'),
       coinText: document.querySelector('.coin-hud')?.textContent?.trim(),
       hamBorder: getComputedStyle(document.querySelector('.btn-pixel--menu')).borderTopWidth,
       vignette: !!document.querySelector('.vignette'),
-      playNow: !!document.querySelector('.btn-pixel--playnow'),
+      startBtns: [...document.querySelectorAll('.btn-pixel--start')].map((b) => b.textContent.trim()),
     }));
     record(
-      'app:corner-hud-and-playnow',
-      extras.coin && extras.hamBorder !== '0px' && !extras.vignette && extras.playNow,
+      'app:corner-hud-and-start-btn',
+      extras.coin &&
+        extras.hamBorder !== '0px' &&
+        !extras.vignette &&
+        extras.startBtns.length === 1 &&
+        extras.startBtns[0].includes('START DISC'),
       JSON.stringify(extras)
     );
 
@@ -335,11 +339,11 @@ async function main() {
     await page.click('.btn-pixel--shop');
     await page.waitForSelector('.market-wallet', { timeout: 10000 });
     const wallet = ((await page.textContent('.market-wallet')) || '').trim();
-    // 500 − 100 (ferrofluid) − 45 (magenta) = 355
-    record('app:wallet-deducted', wallet.includes('355'), wallet);
+    // 500 − 100 (ferrofluid) − 45 (magenta) + 10 (15s+ song listening reward) = 365
+    record('app:wallet-deducted', wallet.includes('365'), wallet);
     await page.click('.panel--market .icon-close');
 
-    /* ---- end-of-song panel carries the shop entry ---- */
+    /* ---- end-of-song panel carries the shop entry & credits +10 coins ---- */
     await page.evaluate(() => {
       const a = document.querySelector('audio');
       if (a && Number.isFinite(a.duration) && a.duration > 0) a.currentTime = a.duration - 0.2;
@@ -348,10 +352,13 @@ async function main() {
     const endPanel = await page.evaluate(() => ({
       phase: document.querySelector('.stage')?.getAttribute('data-phase'),
       buttons: [...document.querySelectorAll('.action-slot .specular-button')].map((b) => b.textContent.trim()),
+      coins: document.querySelector('.coin-hud__count')?.textContent?.trim(),
     }));
     record(
-      'app:end-panel-shop',
-      endPanel.phase === 'ENDED' && endPanel.buttons.some((t) => t.includes('OPEN SHOP')),
+      'app:end-panel-shop-and-reward',
+      endPanel.phase === 'ENDED' &&
+        endPanel.buttons.some((t) => t.includes('OPEN SHOP')) &&
+        endPanel.coins === '365',
       JSON.stringify(endPanel)
     );
 

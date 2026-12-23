@@ -930,6 +930,22 @@ body {
   animation: coin-pop 0.35s steps(3, end);
 }
 
+.coin-toast {
+  position: absolute;
+  top: 66px;
+  right: 16px;
+  z-index: 44;
+  padding: 8px 12px;
+  font-size: 8px;
+  letter-spacing: 1px;
+  color: #ffe36b;
+  background: #0a0e14;
+  border: 2px solid #ffd84d;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+  animation: menu-drop-in 0.14s steps(3, end);
+}
+
 @keyframes coin-pop {
   0% {
     transform: scale(1.45);

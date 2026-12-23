@@ -411,7 +411,7 @@ export default function MarketModal({ wallet, owned, equipped, onBuy, onEquip, o
             )}
 
             <div className="market-foot">
-              <span className="hint">FINISH A SONG (15s+) AND YOU POCKET ✦ {REWARD_PER_SONG}. THAT&apos;S THE WHOLE ECONOMY.</span>
+              <span className="hint">LISTEN 15s+ TO A SONG AND YOU POCKET ✦ {REWARD_PER_SONG}. THAT&apos;S THE WHOLE ECONOMY.</span>
             </div>
           </div>
         </TiltedCard>
