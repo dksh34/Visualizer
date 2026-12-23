@@ -1,6 +1,4 @@
-// Web Audio API engine: master bus -> AnalyserNode -> destination.
-// Everything audible (media, static, robotic voice) is routed through the
-// analyser so the pixel equalizer reacts to all of it.
+
 
 let ctx = null;
 let master = null;
