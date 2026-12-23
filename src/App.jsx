@@ -17,7 +17,6 @@ import {
   cancelTTS,
 } from './audio/audioEngine';
 import { loadImage, stripWhiteBackground } from './utils/image';
-import { pad2 } from './utils/format';
 
 const PHASE = {
   IDLE: 'IDLE',
@@ -54,7 +53,6 @@ export default function App() {
   const [paused, setPaused] = useState(false);
   const [time, setTime] = useState({ current: 0, duration: 0 });
   const [listFocus, setListFocus] = useState(false);
-  const [hud, setHud] = useState({ fps: 60, peak: 0 });
 
   const isLive = LIVE_PHASES.has(phase) && !paused;
   const mode = isLive ? 'live' : 'ambient';
@@ -85,14 +83,6 @@ export default function App() {
   useEffect(() => {
     engineRef.current?.setMode(mode);
   }, [mode]);
-
-  useEffect(() => {
-    const id = setInterval(() => {
-      const stats = engineRef.current?.stats();
-      if (stats) setHud({ fps: stats.fps, peak: stats.peak });
-    }, 320);
-    return () => clearInterval(id);
-  }, []);
 
   useEffect(() => {
     if (!MEDIA_PHASES.has(phase)) return undefined;
@@ -338,14 +328,6 @@ export default function App() {
         {showChrome && (
           <header className="chrome-top">
             <h1 className="heading">THE VISUALIZER</h1>
-            <div className="hud">
-              <span>■ SYS:ONLINE</span>
-              <span>ST:{phase}</span>
-              <span>FPS:{pad2(Math.min(99, hud.fps))}</span>
-              <span>BARS:64</span>
-              <span>DISCS:{pad2(tracks.length)}</span>
-              <span>PEAK:{String(Math.round(hud.peak * 99)).padStart(2, '0')}</span>
-            </div>
           </header>
         )}
 
