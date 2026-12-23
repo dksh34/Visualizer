@@ -104,6 +104,43 @@ export class PixelVisualizer {
     this.mode = mode === 'live' ? 'live' : 'ambient';
   }
 
+  /**
+   * Clears the rolling analysis state so a newly selected track is judged on
+   * its own loudness/tempo within a couple of frames instead of inheriting the
+   * previous track's AGC ceiling and BPM estimate (e.g. loud EDM -> quiet piano).
+   * Bar heights are kept so the rings morph instead of snapping to zero.
+   */
+  resetAnalysis() {
+    this.bandAvg.fill(0.16);
+    this.bandPeak.fill(0.28);
+    this.prevBand.fill(0);
+    this.subAvg = 0.18;
+    this.midAvg = 0.15;
+    this.highAvg = 0.12;
+    this.rmsAvg = 0.08;
+    this.subPeak = 0.3;
+    this.midPeak = 0.25;
+    this.highPeak = 0.22;
+    this.onsets.length = 0;
+    this.bpm = 0;
+    this.bpmTarget = 0;
+    this.energy = 0.42;
+    this._tempoAt = 0;
+    this.lastOnsetAt = -1000;
+    this.lastBeatAt = -1000;
+    this.lastRing = -1000;
+    this.beatPulse = 0;
+    this.snarePulse = 0;
+    this.highPulse = 0;
+    this.microPulse = 0;
+    this.melodyLevel = 0;
+    this.flux = 0;
+    this.level = 0;
+    this.bassEnv = 0;
+    this.sparks.length = 0;
+    this.rings.length = 0;
+  }
+
   setCdSource(source) {
     this.cdSource = source || null;
     this.rebuildSprite();

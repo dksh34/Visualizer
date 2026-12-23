@@ -284,6 +284,7 @@ export default function App() {
     setTime({ current: 0, duration: 0 });
     setPaused(false);
     setPhase(PHASE.PLAY);
+    engineRef.current?.resetAnalysis();
     flash('soft');
 
     try {
@@ -352,6 +353,7 @@ export default function App() {
     setTime((t) => ({ current: 0, duration: t.duration }));
     setPaused(false);
     setPhase(PHASE.PLAY);
+    engineRef.current?.resetAnalysis();
     resumeAudio();
     audio.play().catch(() => {});
   };
