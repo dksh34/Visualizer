@@ -20,7 +20,14 @@ import { PixelVisualizer } from './engine/visualizer';
 import { cdArtCanvas } from './engine/cdArt';
 import { initAudio, getAnalyser, resumeAudio } from './audio/audioEngine';
 import { loadImage, stripWhiteBackground } from './utils/image';
-import { DEFAULT_BG_THEME, DEFAULT_EQUIPPED, MIN_PLAY_SECONDS, REWARD_PER_SONG, itemById } from './market/catalog';
+import {
+  DEFAULT_BG_THEME,
+  DEFAULT_EQUIPPED,
+  INFINITE_COINS,
+  MIN_PLAY_SECONDS,
+  REWARD_PER_SONG,
+  itemById,
+} from './market/catalog';
 import {
   allTracks,
   deleteTrack,
@@ -352,11 +359,13 @@ export default function App() {
 
   const handleBuy = (item) => {
     if (cosmetics.owned.includes(item.id)) return;
-    if (wallet.credits < item.cost) {
+    if (!INFINITE_COINS && wallet.credits < item.cost) {
       showToast('NOT ENOUGH ✦ — PLAY MORE SONGS');
       return;
     }
-    setWallet((w) => ({ ...w, credits: Math.max(0, w.credits - item.cost) }));
+    if (!INFINITE_COINS) {
+      setWallet((w) => ({ ...w, credits: Math.max(0, w.credits - item.cost) }));
+    }
     setCosmetics((c) => ({
       ...c,
       owned: c.owned.includes(item.id) ? c.owned : [...c.owned, item.id],

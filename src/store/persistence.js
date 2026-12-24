@@ -10,7 +10,7 @@
  * fall back to an in-memory session.
  */
 
-import { DEFAULT_EQUIPPED, DEFAULT_OWNED, STARTING_CREDITS, itemById } from '../market/catalog';
+import { DEFAULT_EQUIPPED, DEFAULT_OWNED, INFINITE_COINS, STARTING_CREDITS, itemById } from '../market/catalog';
 
 const K_WALLET = 'the-visualizer:wallet:v1';
 const K_COSMETICS = 'the-visualizer:cosmetics:v1';
@@ -44,6 +44,13 @@ function write(key, value) {
 
 export function loadWallet() {
   const w = read(K_WALLET);
+  if (INFINITE_COINS) {
+    return {
+      credits: 999999,
+      songsPlayed: w && Number.isFinite(w.songsPlayed) ? Math.max(0, Math.floor(w.songsPlayed)) : 0,
+      welcomed: true,
+    };
+  }
   if (!w || typeof w !== 'object') {
     return { credits: STARTING_CREDITS, songsPlayed: 0, welcomed: true };
   }

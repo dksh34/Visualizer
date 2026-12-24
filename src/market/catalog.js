@@ -16,6 +16,7 @@
 export const REWARD_PER_SONG = 10;
 export const STARTING_CREDITS = 50;
 export const MIN_PLAY_SECONDS = 15; // a track counts as "played" after this much listening
+export const INFINITE_COINS = true; // temporary testing toggle — flip to false when done testing cosmetics
 
 export const TABS = [
   { key: 'cd', label: 'CD ART' },
