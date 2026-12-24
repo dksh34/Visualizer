@@ -230,10 +230,11 @@ async function main() {
       await page.screenshot({ path: `${SHOTS}02-shop-${label.replace(/\s+/g, '-').toLowerCase()}.png` });
     }
     const descCount = await page.locator('.market-item__desc').count();
+    const gradientBoxes = await page.locator('.market-preview--bg').count();
     record(
       'app:shop-tabs',
-      Object.values(counts).every((n) => n >= 10) && descCount >= 10,
-      `${JSON.stringify(counts)} descs=${descCount}`
+      Object.values(counts).every((n) => n >= 10) && descCount >= 10 && gradientBoxes === 0,
+      `${JSON.stringify(counts)} descs=${descCount} gradientBoxes=${gradientBoxes}`
     );
 
     /* ---- detail pages ---- */
@@ -287,63 +288,47 @@ async function main() {
     await page.screenshot({ path: `${SHOTS}06-play-ferrofluid.png` });
     record('app:play-with-backdrop', playingCanvas >= 1 && pageErrors.length === 0, `canvases=${playingCanvas}`);
 
-    /* ---- swap to a themed legacy backdrop ---- */
+    /* ---- equip back to the default TOPOGRAPHY backdrop ---- */
     await page.click('.btn-pixel--shop');
     await page.waitForSelector('.market-grid', { timeout: 10000 });
     await page.click('.market-tab:has-text("BACKDROPS")');
-    await page.click('.market-item:has-text("MAGENTA STORM")');
-    await page.waitForSelector('.market-detail__action', { timeout: 10000 });
-    await page.click('.market-detail__action'); // buy 45 → auto-equips
-    await page.click('.panel--market .icon-close');
-    await page.waitForSelector('.market-grid', { state: 'detached', timeout: 10000 });
-    await page.waitForTimeout(700);
-    const compGone = (await page.locator('.custom-backdrop canvas').count()) === 0;
-    const legacy = await page.locator('.waves-backdrop, .topo-backdrop, .rays-backdrop').count();
-    const magentaA = await sampleLayer(page, '.topo-backdrop', 'magenta');
-    const cyanA = await sampleLayer(page, '.topo-backdrop', 'cyan');
-    await page.screenshot({ path: `${SHOTS}07-play-magenta.png` });
-    record(
-      'app:theme-magenta-loads',
-      compGone && legacy >= 1,
-      `componentGone=${compGone} legacy=${legacy} magentaPx=${magentaA} cyanPx=${cyanA}`
-    );
-
-    /* ---- equip an owned theme (back to cyan) ---- */
-    await page.click('.btn-pixel--shop');
-    await page.waitForSelector('.market-grid', { timeout: 10000 });
-    await page.click('.market-tab:has-text("BACKDROPS")');
-    await page.click('.market-item:has-text("CYAN GRID")');
+    await page.click('.market-item:has-text("TOPOGRAPHY")');
     await page.waitForSelector('.market-detail__action', { timeout: 10000 });
     const equipLabel = ((await page.textContent('.market-detail__action')) || '').trim();
     if (equipLabel.includes('EQUIP')) await page.click('.market-detail__action');
     await page.click('.panel--market .icon-close');
     await page.waitForSelector('.market-grid', { state: 'detached', timeout: 10000 });
     await page.waitForTimeout(700);
-    const magentaB = await sampleLayer(page, '.topo-backdrop', 'magenta');
+    const compGone = (await page.locator('.custom-backdrop canvas').count()) === 0;
+    const legacy = await page.locator('.waves-backdrop, .topo-backdrop, .rays-backdrop').count();
     const cyanB = await sampleLayer(page, '.topo-backdrop', 'cyan');
     await page.screenshot({ path: `${SHOTS}08-play-cyan.png` });
 
-    // hue differencing isolates the backdrop from constant UI chrome
     record(
-      'app:theme-magenta-paints',
-      magentaA > magentaB + 50,
-      `magenta state=${magentaA} vs cyan state=${magentaB}`
-    );
-    record(
-      'app:equip-owned-theme',
-      equipLabel.includes('EQUIP') && cyanB > cyanA + 50,
-      `action="${equipLabel}" cyan state=${cyanB} vs magenta state=${cyanA}`
+      'app:equip-default-topography',
+      equipLabel.includes('EQUIP') && compGone && legacy >= 1 && cyanB > 200,
+      `action="${equipLabel}" componentGone=${compGone} legacy=${legacy} cyanPx=${cyanB}`
     );
 
     /* ---- wallet accounting ---- */
     await page.click('.btn-pixel--shop');
     await page.waitForSelector('.market-wallet', { timeout: 10000 });
     const wallet = ((await page.textContent('.market-wallet')) || '').trim();
-    // 500 − 100 (ferrofluid) − 45 (magenta) + 10 (15s+ song listening reward) = 365
-    record('app:wallet-deducted', wallet.includes('365'), wallet);
+    // 500 − 100 (ferrofluid) = 400 (or 410 if 15s listening reward already fired)
+    const walletVal = Number(wallet.replace(/\D/g, ''));
+    record('app:wallet-deducted', walletVal === 400 || walletVal === 410, wallet);
     await page.click('.panel--market .icon-close');
 
-    /* ---- end-of-song panel carries the shop entry & credits +10 coins ---- */
+    /* ---- wait for the 15s listening reward, then end-of-song panel ---- */
+    await page.waitForFunction(
+      () => {
+        const a = document.querySelector('audio');
+        return a && a.currentTime >= 15.5;
+      },
+      null,
+      { timeout: 25000 }
+    );
+    await page.waitForTimeout(300);
     await page.evaluate(() => {
       const a = document.querySelector('audio');
       if (a && Number.isFinite(a.duration) && a.duration > 0) a.currentTime = a.duration - 0.2;
@@ -358,7 +343,7 @@ async function main() {
       'app:end-panel-shop-and-reward',
       endPanel.phase === 'ENDED' &&
         endPanel.buttons.some((t) => t.includes('OPEN SHOP')) &&
-        endPanel.coins === '365',
+        endPanel.coins === '410',
       JSON.stringify(endPanel)
     );
 

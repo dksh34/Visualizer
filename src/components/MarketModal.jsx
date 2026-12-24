@@ -170,18 +170,10 @@ function ItemPreview({ item, shots }) {
   if (item.type === 'viz') {
     return <VizPreview style={item.style} palette={item.palette} />;
   }
-  if (item.component && shots?.[0]) {
+  if (item.type === 'bg' && shots?.[0]) {
     return <img className="market-preview market-preview--shot" src={shots[0]} alt="" draggable={false} />;
   }
-  const t = item.theme;
-  return (
-    <span
-      className="market-preview market-preview--bg"
-      style={{
-        background: `linear-gradient(155deg, ${t.topo} 0%, ${t.wave3} 48%, ${t.wave2} 72%, #06060c 100%)`,
-      }}
-    />
-  );
+  return null;
 }
 
 /* ------------------------------------------------------------ detail hero */
@@ -375,7 +367,7 @@ export default function MarketModal({ wallet, owned, equipped, onBuy, onEquip, o
               <div className="market-grid" key={tab}>
                 {list.map((item) => {
                   const action = actionFor(item);
-                  const shots0 = item.component ? itemShots(item) : null;
+                  const shots0 = item.type === 'bg' ? itemShots(item) : null;
                   return (
                     <article
                       key={item.id}

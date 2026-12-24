@@ -314,42 +314,53 @@ function vizSvg(item, v) {
 function themeShot(item, v) {
   return canvasShot((ctx) => {
     const t = item.theme;
-    const angles = [155, 40, 265];
-    const a = (angles[v] * Math.PI) / 180;
-    const dx = Math.cos(a);
-    const dy = Math.sin(a);
-    const x0 = W / 2 - (dx * W) / 2;
-    const y0 = H / 2 - (dy * H) / 2;
-    const x1 = W / 2 + (dx * W) / 2;
-    const y1 = H / 2 + (dy * H) / 2;
-    const g = ctx.createLinearGradient(x0, y0, x1, y1);
-    g.addColorStop(0, t.topo);
-    g.addColorStop(0.48, t.wave3);
-    g.addColorStop(0.74, t.wave2);
-    g.addColorStop(1, '#06060c');
-    ctx.fillStyle = g;
+    darkBg(ctx, '#060a14', '#03050a');
+
+    // subtle top light cone (matches ParticleRays on the home stage)
+    const cone = ctx.createRadialGradient(W * 0.5, -20, 10, W * 0.5, H * 0.4, W * 0.55);
+    cone.addColorStop(0, `${t.ray}38`);
+    cone.addColorStop(0.55, `${t.ray}10`);
+    cone.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = cone;
     ctx.fillRect(0, 0, W, H);
 
-    const spots = [
-      [0.3, 0.32],
-      [0.72, 0.42],
-      [0.5, 0.76],
-    ];
-    const [sx, sy] = spots[v];
-    const glow = ctx.createRadialGradient(sx * W, sy * H, 6, sx * W, sy * H, 120);
-    glow.addColorStop(0, `${t.particle}66`);
-    glow.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, W, H);
+    // perspective cyan topography contour lines (matches Topography during playback)
+    const rows = 16;
+    const amp = 14 + v * 12;
+    const phase = v * 1.15;
+    for (let r = 0; r < rows; r++) {
+      const depth = r / (rows - 1);
+      const baseY = H * 0.16 + depth * H * 0.78;
+      const alpha = 0.18 + depth * 0.72;
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 6) {
+        const nx = (x / W) * 2 - 1;
+        const ridge =
+          Math.sin(nx * 3.4 + r * 0.45 + phase) * 0.55 +
+          Math.cos(nx * 6.2 - r * 0.32 - phase * 0.7) * 0.3 +
+          Math.sin(nx * 1.8 + r * 0.2) * 0.35;
+        const env = Math.exp(-nx * nx * 0.85);
+        const y = baseY - ridge * amp * (0.35 + depth * 0.85) * (0.45 + 0.55 * env);
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = t.topo;
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = 0.9 + depth * 1.1;
+      ctx.shadowColor = t.topo;
+      ctx.shadowBlur = depth > 0.55 ? 8 : 3;
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
 
-    // dust
+    // fine sparkling particles
     const rand = rngFrom(hashStr(item.id) + v);
-    ctx.fillStyle = `${t.particle}99`;
-    for (let i = 0; i < 60; i++) {
+    ctx.fillStyle = t.particle;
+    for (let i = 0; i < 42; i++) {
       const x = rand() * W;
       const y = rand() * H;
-      const s = rand() > 0.85 ? 2 : 1;
-      ctx.globalAlpha = 0.25 + rand() * 0.6;
+      const s = rand() > 0.82 ? 2 : 1;
+      ctx.globalAlpha = 0.2 + rand() * 0.55;
       ctx.fillRect(x, y, s, s);
     }
     ctx.globalAlpha = 1;

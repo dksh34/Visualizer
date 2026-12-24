@@ -10,7 +10,7 @@
  * fall back to an in-memory session.
  */
 
-import { DEFAULT_EQUIPPED, DEFAULT_OWNED, STARTING_CREDITS } from '../market/catalog';
+import { DEFAULT_EQUIPPED, DEFAULT_OWNED, STARTING_CREDITS, itemById } from '../market/catalog';
 
 const K_WALLET = 'the-visualizer:wallet:v1';
 const K_COSMETICS = 'the-visualizer:cosmetics:v1';
@@ -62,9 +62,17 @@ export function saveWallet(wallet) {
 
 export function loadCosmetics() {
   const c = read(K_COSMETICS);
-  const owned = Array.isArray(c?.owned) ? c.owned.filter((id) => typeof id === 'string') : [];
-  const equipped = { ...DEFAULT_EQUIPPED, ...(c?.equipped && typeof c.equipped === 'object' ? c.equipped : {}) };
-  // never own/ equip something that no longer exists in the catalog
+  const owned = Array.isArray(c?.owned)
+    ? c.owned.filter((id) => typeof id === 'string' && Boolean(itemById(id)))
+    : [];
+  const rawEquipped = c?.equipped && typeof c.equipped === 'object' ? c.equipped : {};
+  const equipped = { ...DEFAULT_EQUIPPED };
+  for (const key of Object.keys(DEFAULT_EQUIPPED)) {
+    const candidate = rawEquipped[key];
+    if (typeof candidate === 'string' && itemById(candidate)) {
+      equipped[key] = candidate;
+    }
+  }
   const mergedOwned = [...new Set([...DEFAULT_OWNED, ...owned])];
   return { owned: mergedOwned, equipped };
 }
