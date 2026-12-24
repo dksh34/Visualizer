@@ -54,8 +54,10 @@ export function loadWallet() {
   if (!w || typeof w !== 'object') {
     return { credits: STARTING_CREDITS, songsPlayed: 0, welcomed: true };
   }
+  // clear any leftover 999999 balance from the temporary infinite-coins test mode
+  const rawCredits = Number.isFinite(w.credits) ? Math.max(0, Math.floor(w.credits)) : STARTING_CREDITS;
   return {
-    credits: Number.isFinite(w.credits) ? Math.max(0, Math.floor(w.credits)) : STARTING_CREDITS,
+    credits: rawCredits >= 900000 ? STARTING_CREDITS : rawCredits,
     songsPlayed: Number.isFinite(w.songsPlayed) ? Math.max(0, Math.floor(w.songsPlayed)) : 0,
     welcomed: true,
   };

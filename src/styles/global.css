@@ -733,6 +733,41 @@ body {
 
 /* -------------------------------------------------- hamburger & drawer */
 
+/* top-left corner: hide/show all UI toggle */
+.ui-toggle-corner {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 50;
+  pointer-events: auto;
+}
+
+.specular-button.btn-pixel--uitoggle {
+  padding: 9px 11px;
+  font-size: 8px;
+  letter-spacing: 1px;
+  background: rgba(9, 24, 30, 0.92);
+  border: 2px solid rgba(125, 243, 255, 0.75);
+  color: #eaffff;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55);
+  transition: opacity 0.15s ease, border-color 0.12s steps(2, end);
+}
+
+.specular-button.btn-pixel--uitoggle:hover {
+  border-color: #ffffff;
+  opacity: 1;
+}
+
+.specular-button.btn-pixel--uitoggle.is-hidden {
+  opacity: 0.45;
+  border-color: rgba(125, 243, 255, 0.45);
+}
+
+.specular-button.btn-pixel--uitoggle.is-hidden:hover {
+  opacity: 1;
+  border-color: #ffffff;
+}
+
 /* top-right corner: coin balance + ratings menu together */
 .chrome-corner {
   position: absolute;
@@ -1295,6 +1330,16 @@ body {
     top: 10px;
     right: 10px;
     gap: 7px;
+  }
+
+  .ui-toggle-corner {
+    top: 10px;
+    left: 10px;
+  }
+
+  .specular-button.btn-pixel--uitoggle {
+    padding: 7px 8px;
+    font-size: 7px;
   }
 
   .coin-hud {

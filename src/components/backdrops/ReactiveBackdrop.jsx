@@ -52,6 +52,19 @@ const OFF = {
   Lightfall: { mouseInteraction: false, holdToWarp: false },
 };
 
+const ON = {
+  Ferrofluid: { mouseInteraction: true, clickPulse: true },
+  DotGrid: { mouseInteraction: true, clickShock: true },
+  DotField: { interactive: true, holdToZoom: true },
+  Ballpit: { followCursor: true, grab: true, clickEffect: 'burst' },
+  MagicRings: { followMouse: true, clickBurst: true, parallax: 0.2 },
+  MicroSlats: { interactive: true },
+  NeonGlyphs: { mouseInteraction: true, burstOnClick: true },
+  AcidSquares: { mouseInteraction: true, pulseOnClick: true },
+  LiquidChrome: { interactive: true },
+  Lightfall: { mouseInteraction: true, holdToWarp: true },
+};
+
 /* --------------------------------------------------- per-component mapping
  *
  * s    — smoothed view { level, beat, snare, high, melody, micro, energy,
@@ -76,38 +89,40 @@ const MAP = {
     ...OFF.Ferrofluid,
   }),
 
-  /* dot mesh — swell shockwaves from the centre, glow rides the level */
-  DotGrid: (s, base) => ({
+  /* dot mesh — shockwaves on every beat + interactive hover/click pop */
+  DotGrid: (s, base, io) => ({
     ...base,
-    swell: 0.32 + s.beat * 1.75 + s.snare * 0.55 + s.kick * 0.4,
-    stretch: 0.3 + s.snare * 0.95 + s.micro * 0.45,
-    glow: 0.32 + s.level * 0.85 + s.beat * 0.7,
-    strength: 0.75 + s.energy * 0.6,
+    swell: 0.48 + s.beat * 1.75 + s.snare * 0.55 + s.kick * 0.45,
+    stretch: 0.38 + s.snare * 0.95 + s.micro * 0.45,
+    glow: 0.42 + s.level * 0.85 + s.beat * 0.75,
+    strength: 0.95 + s.energy * 0.65,
+    beatTrigger: s.beatPulse,
     paused: false,
-    ...OFF.DotGrid,
+    ...io.DotGrid,
   }),
 
-  /* lensed dot field — the lens drifts to a new corner on every beat */
-  DotField: (s, base) => ({
+  /* lensed dot field — continuous wave + beat surge + interactive lens & click pop */
+  DotField: (s, base, io) => ({
     ...base,
-    waveAmplitude: s.beat * 15 + s.melody * 8 + s.kick * 6,
-    glowIntensity: 0.5 + s.beat * 1.25 + s.level * 0.45,
-    sparkle: s.high > 0.34 || s.beat > 0.5,
-    speed: 0.5 + s.energy * 0.8 + s.melody * 0.4,
-    twist: (base.twist ?? 0) + Math.sin(s.seedAngle) * 14,
+    waveAmplitude: 5 + s.beat * 16 + s.melody * 9 + s.kick * 7,
+    glowIntensity: 0.65 + s.beat * 1.25 + s.level * 0.45,
+    sparkle: s.high > 0.3 || s.beat > 0.42 || s.breath > 0.65,
+    speed: 0.75 + s.energy * 0.85 + s.melody * 0.45,
+    twist: (base.twist ?? 0) + Math.sin(s.seedAngle) * 16,
     gradientAngle: (base.gradientAngle ?? 135) + (s.seedAngle * 180) / Math.PI,
-    ...OFF.DotField,
+    ...io.DotField,
   }),
 
-  /* physics ball pit — gravity tightens with energy, light strobes */
-  Ballpit: (s, base) => ({
+  /* physics ball pit — buoyant balls that bounce on beats + interactive grab/burst */
+  Ballpit: (s, base, io) => ({
     ...base,
-    gravity: 0.4 + s.energy * 0.65 + s.beat * 0.35,
-    drift: 0.15 + s.melody * 1.35 + s.micro * 0.8,
-    lightIntensity: 0.8 + s.beat * 1.6 + s.kick * 0.5,
-    exposure: 0.9 + s.level * 0.55,
-    bounce: 0.85 + s.beat * 0.12,
-    ...OFF.Ballpit,
+    gravity: 0.18 + s.energy * 0.24,
+    drift: 0.85 + s.melody * 1.65 + s.micro * 1.1 + s.beat * 0.9,
+    lightIntensity: 0.95 + s.beat * 1.6 + s.kick * 0.6,
+    exposure: 0.95 + s.level * 0.55,
+    bounce: 0.9 + s.beat * 0.08,
+    beatTrigger: s.beatPulse,
+    ...io.Ballpit,
   }),
 
   /* concentric neon rings — expansion + spin re-roll on every beat */
@@ -146,16 +161,18 @@ const MAP = {
     ...OFF.NeonGlyphs,
   }),
 
-  /* glossy tile floor — pulse ripples, random origin per pulse */
-  AcidSquares: (s, base) => ({
+  /* glossy tile floor — undulating waves + pulse ripples + interactive click/hover */
+  AcidSquares: (s, base, io) => ({
     ...base,
-    speed: 0.4 + s.energy * 0.6 + s.melody * 0.4,
-    pulse: 0.5 + s.beat * 1.85 + s.kick * 0.4,
-    pulseSpeed: 0.4 + s.beat * 0.85,
+    waves: 0.85 + s.energy * 0.6 + s.melody * 0.5,
+    speed: 0.65 + s.energy * 0.75 + s.melody * 0.45,
+    pulse: 0.85 + s.beat * 2.0 + s.kick * 0.55,
+    pulseSpeed: 0.55 + s.beat * 0.9,
+    pulseSpacing: 0.75,
     pulseOrigin: 'random',
-    brightness: 0.9 + s.beat * 0.5 + s.level * 0.25,
-    gloss: 0.5 + s.high * 0.5,
-    ...OFF.AcidSquares,
+    brightness: 0.95 + s.beat * 0.5 + s.level * 0.25,
+    gloss: 0.55 + s.high * 0.45,
+    ...io.AcidSquares,
   }),
 
   /* molten chrome — amplitude surges with the kick */
@@ -205,10 +222,11 @@ function idleView() {
     slot: 0,
     seed: 1,
     breath: 0.5,
+    beatPulse: 0,
   };
 }
 
-export default function ReactiveBackdrop({ item, metrics, isLive = false, className = '', style }) {
+export default function ReactiveBackdrop({ item, metrics, isLive = false, interactive = true, className = '', style }) {
   const Component = item ? BACKDROPS[item.component] : null;
   const metricsRef = useRef(metrics);
   metricsRef.current = metrics;
@@ -244,6 +262,12 @@ export default function ReactiveBackdrop({ item, metrics, isLive = false, classN
         cur.slot = bc % 3;
         cur.seedAngle = (((h >>> 8) & 0xffff) / 0xffff) * Math.PI * 2;
         kickAt = now;
+        if (bc > 0) cur.beatPulse += 1;
+      }
+      // gentle ambient pulse every ~2.4s when idle so DotGrid / Ballpit stay alive
+      if (!live && now - kickAt > 2400) {
+        kickAt = now;
+        cur.beatPulse += 1;
       }
       const sinceBeat = now - kickAt;
       const kickTarget = sinceBeat < 420 ? Math.exp(-sinceBeat / 150) : 0;
@@ -291,9 +315,10 @@ export default function ReactiveBackdrop({ item, metrics, isLive = false, classN
 
   const props = useMemo(() => {
     if (!Component) return null;
-    const map = MAP[item.component] || ((s, base) => ({ ...base, ...OFF.DotGrid }));
-    return map(view, item.base || {});
-  }, [Component, item, view]);
+    const io = interactive ? ON : OFF;
+    const map = MAP[item.component] || ((s, base) => ({ ...base, ...io.DotGrid }));
+    return map(view, item.base || {}, io);
+  }, [Component, item, view, interactive]);
 
   if (!Component) return null;
   return (

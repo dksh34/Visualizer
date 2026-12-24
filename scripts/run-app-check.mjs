@@ -202,6 +202,28 @@ async function main() {
       JSON.stringify(extras)
     );
 
+    /* ---- top-left HIDE UI toggle hides everything except itself ---- */
+    await page.click('.btn-pixel--uitoggle');
+    await page.waitForTimeout(150);
+    const hiddenState = await page.evaluate(() => ({
+      btnText: document.querySelector('.btn-pixel--uitoggle')?.textContent?.trim(),
+      chromeTop: !!document.querySelector('.chrome-top'),
+      chromeCorner: !!document.querySelector('.chrome-corner'),
+      bottomDock: !!document.querySelector('.bottom-dock'),
+    }));
+    await page.click('.btn-pixel--uitoggle');
+    await page.waitForTimeout(150);
+    const restoredText = (await page.textContent('.btn-pixel--uitoggle'))?.trim();
+    record(
+      'app:hide-ui-toggle',
+      hiddenState.btnText === 'SHOW UI' &&
+        !hiddenState.chromeTop &&
+        !hiddenState.chromeCorner &&
+        !hiddenState.bottomDock &&
+        restoredText === 'HIDE UI',
+      JSON.stringify({ hiddenState, restoredText })
+    );
+
     /* ---- hamburger dropdown menu → opens shop ---- */
     await page.click('.btn-pixel--menu');
     await page.waitForSelector('.menu-drop', { timeout: 5000 });

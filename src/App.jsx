@@ -109,6 +109,7 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [marketOpen, setMarketOpen] = useState(false);
+  const [uiHidden, setUiHidden] = useState(false);
   const [hasRatedRun, setHasRatedRun] = useState(false);
 
   /* per-user persistence: wallet, owned/equipped cosmetics, song library */
@@ -779,11 +780,26 @@ export default function App() {
       <div className="scanlines" aria-hidden="true" />
 
       <div className="ui">
-        {showChrome && (
-          <header className="chrome-top">
-            <h1 className="heading">THE VISUALIZER</h1>
-          </header>
-        )}
+        <div className="ui-toggle-corner">
+          <button
+            type="button"
+            className={`specular-button btn-pixel btn-pixel--uitoggle cursor-target${uiHidden ? ' is-hidden' : ''}`}
+            data-cursor-label={uiHidden ? 'SHOW UI' : 'HIDE UI'}
+            onClick={() => setUiHidden((v) => !v)}
+            aria-label={uiHidden ? 'Show UI' : 'Hide all UI'}
+            aria-pressed={uiHidden}
+          >
+            {uiHidden ? 'SHOW UI' : 'HIDE UI'}
+          </button>
+        </div>
+
+        {!uiHidden && (
+          <>
+            {showChrome && (
+              <header className="chrome-top">
+                <h1 className="heading">THE VISUALIZER</h1>
+              </header>
+            )}
 
         <div className="chrome-corner">
           <button
@@ -934,17 +950,19 @@ export default function App() {
           />
         )}
 
-        {marketOpen && (
-          <MarketModal
-            wallet={wallet}
-            owned={cosmetics.owned}
-            equipped={cosmetics.equipped}
-            onBuy={handleBuy}
-            onEquip={handleEquip}
-            onClose={() => setMarketOpen(false)}
-            metrics={audioMetrics}
-            isLive={isLive}
-          />
+            {marketOpen && (
+              <MarketModal
+                wallet={wallet}
+                owned={cosmetics.owned}
+                equipped={cosmetics.equipped}
+                onBuy={handleBuy}
+                onEquip={handleEquip}
+                onClose={() => setMarketOpen(false)}
+                metrics={audioMetrics}
+                isLive={isLive}
+              />
+            )}
+          </>
         )}
       </div>
 

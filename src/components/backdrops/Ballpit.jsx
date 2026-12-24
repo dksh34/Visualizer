@@ -257,6 +257,7 @@ const Ballpit = ({
   exposure = 1,
   shadows = 0.6,
   intro = true,
+  beatTrigger = 0,
   dpr,
   className = '',
   style
@@ -264,6 +265,7 @@ const Ballpit = ({
   const containerRef = useRef(null);
   const canvasRef = useRef(null);
   const wakeRef = useRef(null);
+  const burstRef = useRef(null);
   const releaseRef = useRef(0);
   const settings = {
     count: Math.round(clamp(count, 1, 4000)),
@@ -878,24 +880,39 @@ const Ballpit = ({
       return best;
     };
 
-    const burst = (x, y) => {
+    const burst = (x, y, power = 1) => {
       const s = settingsRef.current;
-      const reach = view.halfH * 0.7;
+      const reach = view.halfH * 0.95;
       for (let i = 0; i < n; i++) {
         const dx = px[i] - x;
         const dy = py[i] - y;
         const dz = pz[i];
         const d = Math.hypot(dx, dy, dz);
         if (d >= reach || d < 1e-4) continue;
-        const f = Math.pow(1 - d / reach, 2) * 26 * (1 + 0.6 / (rad[i] + 0.4));
+        const f = Math.pow(1 - d / reach, 1.6) * 28 * power * (1 + 0.6 / (rad[i] + 0.4));
         vx[i] += (dx / d) * f;
-        vy[i] += (dy / d) * f + f * 0.25;
+        vy[i] += (dy / d) * f + f * 0.45;
         vz[i] += (dz / d) * f * 0.5;
       }
       light.x = x;
       light.y = y;
       light.z = Math.max(s.depth, 1) + 1.5;
       light.flash = 1;
+    };
+
+    burstRef.current = (seed = 0) => {
+      const s = settingsRef.current;
+      const bx = (Math.sin(seed * 1.73) * 0.65) * view.halfW;
+      const by = -view.halfH * (0.45 + 0.35 * Math.abs(Math.cos(seed * 2.11)));
+      burst(bx, by, 0.85);
+      // also give resting floor balls a little hop so the pit always feels alive
+      for (let i = 0; i < n; i++) {
+        if (py[i] < -view.halfH + rad[i] * 2.5) {
+          vy[i] += 5 + Math.random() * 6;
+          vx[i] += (Math.random() - 0.5) * 4;
+        }
+      }
+      if (s.gravity > 0.05) wake();
     };
 
     let sizedDpr = settingsRef.current.dpr;
@@ -1193,6 +1210,7 @@ const Ballpit = ({
     return () => {
       cancelAnimationFrame(raf);
       wakeRef.current = null;
+      burstRef.current = null;
       resizeObserver.disconnect();
       intersection.disconnect();
       window.removeEventListener('pointermove', onPointerMove);
@@ -1212,6 +1230,10 @@ const Ballpit = ({
   useEffect(() => {
     wakeRef.current?.();
   });
+
+  useEffect(() => {
+    if (beatTrigger > 0) burstRef.current?.(beatTrigger);
+  }, [beatTrigger]);
 
   return (
     <div

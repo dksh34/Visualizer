@@ -388,7 +388,7 @@ const DotField = ({
 
     const size = { width: 1, height: 1, ratio: 1 };
     const pointer = { x: 0, y: 0, inside: false, down: false };
-    const lens = { x: 0, y: 0, vx: 0, vy: 0, presence: 0, zoom: 0, ready: false };
+    const lens = { x: 0, y: 0, vx: 0, vy: 0, presence: 0, zoom: 0, pop: 0, ready: false };
     let layoutKey = '';
     let count = 0;
     let time = Math.random() * 100;
@@ -486,6 +486,8 @@ const DotField = ({
       lens.presence += (presenceTarget - lens.presence) * (1 - Math.exp(-dt / (tracking ? 0.18 : 0.4)));
       const zoomTarget = tracking && pointer.down && s.holdToZoom ? 1 : 0;
       lens.zoom += (zoomTarget - lens.zoom) * (1 - Math.exp(-dt / 0.14));
+      lens.pop *= Math.exp(-dt / 0.22);
+      const effectiveZoom = Math.min(1.6, lens.zoom + lens.pop);
 
       const eased = focus < 0.5 ? 4 * focus * focus * focus : 1 - Math.pow(-2 * focus + 2, 3) / 2;
       const presence = lens.presence * lens.presence * (3 - 2 * lens.presence);
@@ -503,12 +505,12 @@ const DotField = ({
       gl.uniform1f(u.uPixel, size.ratio);
       gl.uniform1f(u.uRadius, s.radius);
       gl.uniform1f(u.uCell, s.step);
-      gl.uniform4f(u.uLens, lens.x, lens.y, s.lensRadius * (1 + lens.zoom * 0.12), presence);
-      gl.uniform2f(u.uWarp, strengthOf(s, lens.zoom), s.twist * (1 + lens.zoom * 0.6));
+      gl.uniform4f(u.uLens, lens.x, lens.y, s.lensRadius * (1 + effectiveZoom * 0.18), presence);
+      gl.uniform2f(u.uWarp, strengthOf(s, effectiveZoom), s.twist * (1 + effectiveZoom * 0.6));
       gl.uniform3f(
         u.uGlow,
-        s.glowRadius * (1 + lens.zoom * 0.1),
-        s.glowIntensity * (1 + lens.zoom * 0.25),
+        s.glowRadius * (1 + effectiveZoom * 0.15),
+        s.glowIntensity * (1 + effectiveZoom * 0.35),
         s.light ? 0 : 1
       );
       gl.uniform3f(u.uFrom, s.from[0], s.from[1], s.from[2]);
@@ -529,6 +531,7 @@ const DotField = ({
       const settling =
         Math.abs(presenceTarget - lens.presence) > 0.002 ||
         Math.abs(zoomTarget - lens.zoom) > 0.002 ||
+        lens.pop > 0.005 ||
         (lens.presence > 0.002 && moving);
       const animated = !reduced && s.speed > 0 && (s.wave > 0 || s.sparkle > 0);
       const busy = focus < 1 || settling || animated;
@@ -566,11 +569,20 @@ const DotField = ({
       wake();
     };
     const onPointerDown = event => {
+      if (event.target instanceof Element && event.target.closest('.modal-backdrop, .drawer-backdrop')) return;
       const spot = locate(event);
       pointer.x = spot.x;
       pointer.y = spot.y;
       pointer.inside = spot.inside;
       pointer.down = spot.inside;
+      if (spot.inside) {
+        lens.pop = 1.25;
+        if (!lens.ready) {
+          lens.x = spot.x;
+          lens.y = spot.y;
+          lens.ready = true;
+        }
+      }
       wake();
     };
     const onLeave = () => {

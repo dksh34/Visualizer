@@ -184,7 +184,7 @@ function DetailHero({ item, shots, shot, metrics, isLive }) {
   if (item.component) {
     return (
       <div className="market-hero market-hero--live">
-        <ReactiveBackdrop item={item} metrics={metrics} isLive={isLive} />
+        <ReactiveBackdrop item={item} metrics={metrics} isLive={isLive} interactive={false} />
       </div>
     );
   }

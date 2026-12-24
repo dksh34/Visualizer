@@ -139,6 +139,7 @@ const DotGrid = ({
   intro = true,
   mouseInteraction = true,
   clickShock = true,
+  beatTrigger = 0,
   paused = false,
   dpr,
   className = '',
@@ -558,6 +559,7 @@ const DotGrid = ({
 
     const onDown = event => {
       if (!settingsRef.current.clickShock || reduced) return;
+      if (event.target instanceof Element && event.target.closest('.modal-backdrop, .drawer-backdrop')) return;
       const [x, y] = locate(event);
       if (x < 0 || y < 0 || x > view.width || y > view.height) return;
       shocks.push({ x, y, start: performance.now() });
@@ -604,6 +606,14 @@ const DotGrid = ({
       refresh: () => {
         render(performance.now());
         wake();
+      },
+      shock: (seed = 0) => {
+        if (reduced || !view.width || !view.height) return;
+        const x = view.width * (0.25 + 0.5 * (0.5 + 0.5 * Math.sin(seed * 1.91)));
+        const y = view.height * (0.25 + 0.5 * (0.5 + 0.5 * Math.cos(seed * 1.37)));
+        shocks.push({ x, y, start: performance.now() });
+        if (shocks.length > 6) shocks.shift();
+        wake();
       }
     };
 
@@ -631,6 +641,10 @@ const DotGrid = ({
   useEffect(() => {
     engineRef.current?.refresh();
   }, [baseColor, activeColor, swell, stretch, glow, shape, fade, opacity, paused, proximity, mouseInteraction]);
+
+  useEffect(() => {
+    if (beatTrigger > 0) engineRef.current?.shock(beatTrigger);
+  }, [beatTrigger]);
 
   return (
     <div className={`dot-grid ${className}`.trim()} style={style}>
